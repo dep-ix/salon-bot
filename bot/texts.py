@@ -31,15 +31,18 @@ BTN_CONTACTS: Final = "📍 Адрес и контакты"
 BTN_BACK: Final = "← Назад"  # the only arrow allowed in user-facing texts
 BTN_CANCEL: Final = "✖ Отмена"
 
+# /start: the banner caption (or the first part of the text when there is no banner).
 GREETING: Final = (
     "Здравствуйте, {name}!\n\n"
     "Я бот салона красоты «{salon}». Помогу записаться к мастеру, "
-    "покажу услуги и цены, напомню о визите.\n\n"
-    "Выберите, что вас интересует:"
+    "покажу услуги и цены, напомню о визите."
 )
 GREETING_NAME_FALLBACK: Final = "гость"
 
-MAIN_MENU: Final = "Выберите, что вас интересует:"
+MAIN_MENU: Final = "🏠 <b>Главное меню</b>\n\nВыберите, что вас интересует:"
+MAIN_MENU_PROMPT: Final = "Выберите, что вас интересует:"
+BTN_DEMO_ADMIN: Final = "👀 Как это видит администратор"
+BTN_MAP: Final = "🗺 Открыть на карте"
 
 HELP: Final = (
     "<b>Как пользоваться ботом</b>\n\n"
@@ -339,12 +342,131 @@ BLOCK_CANCELLED: Final = "Записи отменены, клиенты полу
 BLOCK_NOTHING_TO_CANCEL: Final = "Отменять уже нечего."
 BLOCK_NOT_FOUND: Final = "Это закрытое время уже удалено."
 
-# --- /demo_remind (admins only) ---
+# --- Reviews (stage 4) ---
+
+REVIEW_REQUEST: Final = (
+    "💜 <b>Как всё прошло?</b>\n\n"
+    "Вы были у нас {date}: {summary}.\n"
+    "Оцените, пожалуйста, визит, это займёт пару секунд."
+)
+BTN_RATING: Final = "⭐ {rating}"
+REVIEW_YOUR_RATING: Final = "Ваша оценка: {rating} из 5"
+REVIEW_THANKS_HIGH: Final = (
+    "💜 <b>Спасибо за оценку</b>\n\n"
+    "{rating}\n\n"
+    "Нам очень приятно. Если найдётся минутка, оставьте, пожалуйста, отзыв на Яндекс Картах: "
+    "так другим будет проще найти хорошего мастера."
+)
+REVIEW_ASK_COMMENT: Final = (
+    "<b>Спасибо за честную оценку</b>\n\n"
+    "{rating}\n\n"
+    "Нам жаль, что визит вас расстроил. Расскажите, пожалуйста, что пошло не так: "
+    "напишите ответ одним сообщением. Его прочитает администратор салона."
+)
+BTN_SKIP: Final = "Пропустить"
+REVIEW_COMMENT_THANKS: Final = (
+    "<b>Спасибо, что рассказали</b>\n\n"
+    "{rating}\n\n"
+    "Администратор салона уже получил ваш отзыв. Мы обязательно разберёмся."
+)
+REVIEW_SKIPPED: Final = (
+    "<b>Спасибо за оценку</b>\n\n"
+    "{rating}\n\n"
+    "Если захотите что-то рассказать, позвоните нам: {phone}"
+)
+REVIEW_COMMENT_TEXT_ONLY: Final = "Напишите, пожалуйста, ответ обычным текстом."
+REVIEW_ALREADY_RATED: Final = "Вы уже оценили этот визит, спасибо."
+REVIEW_NOT_FOUND: Final = "Эта запись уже неактуальна."
+REVIEW_SAVED: Final = "Спасибо за оценку"
+
+ADMIN_LOW_RATING: Final = "⚠️ <b>Низкая оценка: {rating} из 5, запись №{id}</b>"
+ADMIN_LOW_RATING_WAITING: Final = "Комментарий: ждём ответа клиента"
+ADMIN_LOW_RATING_COMMENT: Final = "Комментарий: {comment}"
+ADMIN_LOW_RATING_NO_COMMENT: Final = "Комментарий: клиент не стал писать"
+ADMIN_LOW_RATING_HINT: Final = "Свяжитесь с клиентом, пока он не оставил публичный отзыв."
+
+# --- Demo mode (stage 4) ---
+
+DEMO_PANEL: Final = (
+    "👀 <b>Как это видит администратор</b>\n\n"
+    "Так выглядит панель администратора салона: расписание мастеров и статистика. "
+    "Новые записи приходят в чат администраторов с кнопками «Подтвердить» и «Отклонить», "
+    "а клиент сразу получает ответ.\n\n"
+    "В демо-версии видны ваши записи и примеры записей. Данные других гостей скрыты."
+)
+DEMO_HIDDEN_CLIENT: Final = "Гость"
+DEMO_HIDDEN_LEGEND: Final = "Записи других гостей демо-версии показаны без имён."
+DEMO_CARD_HEADER: Final = "👀 <i>Так эту запись видит администратор салона</i>"
+DEMO_CARD_HINT: Final = "<i>В демо-версии вы можете сами подтвердить или отклонить её.</i>"
+DEMO_ALERT_HEADER: Final = "👀 <i>Так эту оценку видит администратор салона</i>"
+DEMO_DECIDER_NAME: Final = "гость демо-версии"
+DEMO_ONLY_OWN: Final = "В демо-версии можно подтвердить только свою запись."
+DEMO_MODE_OFF: Final = "Демо-версия сейчас выключена."
+DEMO_COMMAND_MODE_OFF: Final = "Команда работает только в демо-режиме, а он выключен в .env (DEMO_MODE)."
+
+# --- «📊 Статистика» (stage 4) ---
+
+BTN_STATS: Final = "📊 Статистика"
+STATS_TITLE: Final = "📊 <b>Статистика за {days}</b>"
+STATS_DATES: Final = "с {start} по {end}"
+STATS_BOOKINGS: Final = "Записей: {count}"
+STATS_REVENUE: Final = "Выручка: {amount}"
+STATS_TOP_SERVICE: Final = "Популярная услуга: {name}"
+STATS_NO_TOP_SERVICE: Final = "Популярная услуга: пока нет записей"
+STATS_CANCELLED: Final = "Отмены: {percent}% ({part} из {whole})"
+STATS_NO_SHOWS: Final = "Неявки: {percent}% ({part} из {whole})"
+STATS_RATING: Final = "Средняя оценка: {average} из 5 ({count} {word})"
+STATS_NO_RATING: Final = "Средняя оценка: оценок пока нет"
+STATS_LOAD_TITLE: Final = "<b>Загрузка мастеров</b>"
+STATS_LOAD_LINE: Final = "{name}: {percent}%"
+STATS_LOAD_TOTAL: Final = "Все мастера: {percent}%"
+STATS_UPCOMING_TITLE: Final = "<b>Ближайшие 7 дней</b>"
+STATS_UPCOMING: Final = "Записей: {count}, выручка {amount}"
+STATS_NOTE: Final = (
+    "<i>Записи и выручка считаются так же, как в листе «Сводка»: "
+    "новые, подтверждённые и состоявшиеся визиты по дате визита.</i>"
+)
+BTN_STATS_PERIOD: Final = "📊 За {days}"
+DAYS_FORMS: Final = ("день", "дня", "дней")
+RATINGS_FORMS: Final = ("оценка", "оценки", "оценок")
+
+# --- /demo_remind, /demo_review, /demo_reset (admins only) ---
 
 DEMO_REMIND_USAGE: Final = "Напишите номер записи, например: /demo_remind 12 или /demo_remind 12 {second}"
 DEMO_REMIND_NOT_FOUND: Final = "Запись №{id} не найдена."
 DEMO_REMIND_SENT: Final = "Напоминание по записи №{id} отправлено клиенту."
+DEMO_REMIND_SENT_TO_YOU: Final = (
+    "Запись №{id} из демо-данных, поэтому напоминание отправлено вам."
+)
 DEMO_REMIND_FAILED: Final = "Не получилось отправить напоминание по записи №{id}. Подробности в логе."
+
+DEMO_REVIEW_USAGE: Final = "Напишите номер записи, например: /demo_review 12"
+DEMO_REVIEW_SENT: Final = "Запрос оценки по записи №{id} отправлен клиенту."
+DEMO_REVIEW_SENT_TO_YOU: Final = (
+    "Запись №{id} из демо-данных, поэтому запрос оценки отправлен вам."
+)
+DEMO_REVIEW_NOT_ALLOWED: Final = "Запись №{id} отменена или отклонена, её нельзя оценить."
+DEMO_REVIEW_FAILED: Final = "Не получилось отправить запрос оценки по записи №{id}. Подробности в логе."
+
+DEMO_RESET_ASK: Final = (
+    "🔄 <b>Заполнить бота демо-данными?</b>\n\n"
+    "Все записи, клиенты и закрытое время будут удалены, вместо них появятся "
+    "вымышленные записи на {past} дней назад и {ahead} дней вперёд. "
+    "Таблица Google будет переписана. Отменить это нельзя."
+)
+BTN_DEMO_RESET_CONFIRM: Final = "Да, очистить и заполнить"
+DEMO_RESET_RUNNING: Final = "Заполняю демо-данными, это займёт несколько секунд."
+DEMO_RESET_DONE: Final = (
+    "🔄 <b>Демо-данные готовы</b>\n\n"
+    "Записей: {bookings}, клиентов: {clients}.\n"
+    "{sheet}"
+)
+DEMO_RESET_SHEET_OK: Final = "Таблица Google обновлена."
+DEMO_RESET_SHEET_FAILED: Final = (
+    "Таблицу Google обновить не получилось, подробности в логе. Повторите /demo_reset."
+)
+DEMO_RESET_SHEET_OFF: Final = "Таблица Google не подключена."
+DEMO_RESET_CANCELLED: Final = "Хорошо, данные не тронуты."
 
 HOURS_FORMS: Final = ("час", "часа", "часов")
 
@@ -389,9 +511,15 @@ SHEET_SUMMARY_REVENUE_HEADER: Final = "Выручка"
 SHEET_SUMMARY_TODAY: Final = "Сегодня"
 SHEET_SUMMARY_NEXT_7_DAYS: Final = "Ближайшие 7 дней"
 SHEET_SUMMARY_MONTH: Final = "Этот месяц"
+SHEET_SUMMARY_LAST_7_DAYS: Final = "Последние 7 дней"
+SHEET_SUMMARY_LAST_30_DAYS: Final = "Последние 30 дней"
 SHEET_SUMMARY_PERIOD: Final = "с {start} по {end}"
 SHEET_SUMMARY_MASTERS_TITLE: Final = "По мастерам, ближайшие 7 дней"
 SHEET_SUMMARY_MASTER: Final = "Мастер"
+SHEET_SUMMARY_DAILY_TITLE: Final = "Записи по дням"
+SHEET_SUMMARY_DAY_HEADER: Final = "День"
+SHEET_SUMMARY_DAY: Final = "{weekday} {date}"
+SHEET_SUMMARY_CHART_TITLE: Final = "Записи по дням, ближайшие 14 дней"
 
 # --- Errors ---
 

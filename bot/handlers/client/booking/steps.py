@@ -9,7 +9,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 
 from bot import texts
-from bot.config import AppConfig
+from bot.config import AppConfig, Settings
 from bot.handlers.client.booking.filters import IsFlowMessage
 from bot.handlers.client.booking.screen import BookingFlow, FlowScreen
 from bot.keyboards.booking import BookingAction, BookingCallback, Step
@@ -45,7 +45,9 @@ async def start_booking(
     booking_service: BookingService,
 ) -> None:
     message = callback.message
-    if not isinstance(message, Message):  # too old to edit: start in a new message
+    # Too old to edit, or an old photo menu (a caption is limited to 1024 characters):
+    # the flow starts in a new text message.
+    if not isinstance(message, Message) or message.photo:
         message = await bot.send_message(callback.from_user.id, texts.BOOKING_TITLE)
     await _screen(callback, bot, state, config, booking_service).start(message)
     await callback.answer()
@@ -155,6 +157,7 @@ async def go_back(
     bot: Bot,
     state: FSMContext,
     config: AppConfig,
+    settings: Settings,
     booking_service: BookingService,
 ) -> None:
     try:
@@ -163,7 +166,7 @@ async def go_back(
         target = Step.CATEGORY
     screen = _screen(callback, bot, state, config, booking_service)
     if target is Step.MENU:
-        await screen.cancel()
+        await screen.cancel(demo=settings.demo_mode)
     else:
         await screen.show(target)
     await callback.answer()
@@ -177,7 +180,8 @@ async def cancel_flow(
     bot: Bot,
     state: FSMContext,
     config: AppConfig,
+    settings: Settings,
     booking_service: BookingService,
 ) -> None:
-    await _screen(callback, bot, state, config, booking_service).cancel()
+    await _screen(callback, bot, state, config, booking_service).cancel(demo=settings.demo_mode)
     await callback.answer(texts.FLOW_CANCELLED)

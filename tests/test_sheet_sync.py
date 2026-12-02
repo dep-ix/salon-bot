@@ -14,13 +14,15 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from bot import texts
 from bot.config import AppConfig, Settings
+from bot.db import repository as repo
 from bot.db.models import SheetSyncTask
 from bot.services.booking import BookingRequest, BookingService
+from bot.services.seed import reset_demo_data
 from bot.services.sheets import layout
 from bot.services.sheets.layout import Col, SheetRow
 from bot.services.sheets.sync import SheetSync, build_sheet_sync
 from bot.services.slots import at
-from tests.conftest import FakeClock
+from tests.conftest import MONDAY, FakeClock
 
 TUESDAY = date(2026, 12, 8)
 SHEET_ID = 42
@@ -65,6 +67,12 @@ class FakeSheet:
                 self.grid[body["start"]["rowIndex"]] = body["rows"][0]["values"]
             else:
                 self.grid.extend(r["values"] for r in request["appendCells"]["rows"])
+
+    def replace_all(self, rows: Sequence[SheetRow]) -> None:
+        self._check()
+        assert self.grid is not None
+        del self.grid[1:]
+        self.upsert(rows)
 
     def _check(self) -> None:
         if self.down:
@@ -309,3 +317,25 @@ def test_spreadsheet_url_is_reduced_to_id(monkeypatch: pytest.MonkeyPatch) -> No
     url = "https://docs.google.com/spreadsheets/d/1AbC-d_9/edit#gid=0"
     assert make_settings(monkeypatch, SPREADSHEET_ID=url).spreadsheet_id == "1AbC-d_9"
     assert make_settings(monkeypatch, SPREADSHEET_ID=" 1AbC ").spreadsheet_id == "1AbC"
+
+
+async def test_rebuild_rewrites_the_whole_sheet(
+    sync: SheetSync,
+    service: BookingService,
+    sheet: FakeSheet,
+    config: AppConfig,
+    sessions: async_sessionmaker[AsyncSession],
+) -> None:
+    await book(service, config, "11:00", name="Проверка")
+    assert await sync.sync_once()
+    await reset_demo_data(sessions, config, MONDAY)
+    assert await sync.rebuild()
+    rows = sheet.table()
+    async with sessions() as session:
+        bookings = await repo.all_bookings(session)
+    assert [row[0] for row in rows] == [b.id for b in bookings]
+    assert all(row[1] != "Проверка" for row in rows)
+
+    sheet.down = True
+    assert not await sync.rebuild()
+    assert sync.last_error is not None

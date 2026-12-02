@@ -75,6 +75,13 @@ class AdminBookingCallback(CallbackData, prefix="adm"):
     booking_id: int
 
 
+class DemoCardCallback(CallbackData, prefix="dmc"):
+    """✅/❌ on the admin card copy a demo visitor gets for their own booking."""
+
+    action: AdminAction
+    booking_id: int
+
+
 def _button(text: str, action: BookingAction, value: str = "") -> InlineKeyboardButton:
     return InlineKeyboardButton(
         text=text, callback_data=BookingCallback(action=action, value=value).pack()
@@ -210,6 +217,19 @@ def admin_card_keyboard(booking_id: int) -> InlineKeyboardMarkup:
     builder.button(
         text=texts.BTN_ADMIN_REJECT,
         callback_data=AdminBookingCallback(action=AdminAction.REJECT, booking_id=booking_id),
+    )
+    return builder.as_markup()
+
+
+def demo_card_keyboard(booking_id: int) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.button(
+        text=texts.BTN_ADMIN_CONFIRM,
+        callback_data=DemoCardCallback(action=AdminAction.CONFIRM, booking_id=booking_id),
+    )
+    builder.button(
+        text=texts.BTN_ADMIN_REJECT,
+        callback_data=DemoCardCallback(action=AdminAction.REJECT, booking_id=booking_id),
     )
     return builder.as_markup()
 

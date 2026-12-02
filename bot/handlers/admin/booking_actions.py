@@ -9,7 +9,7 @@ from bot import texts
 from bot.config import AppConfig, Settings
 from bot.keyboards.booking import AdminAction, AdminBookingCallback
 from bot.services.booking import BookingService
-from bot.services.notifications import notify_client_decision
+from bot.services.notifications import close_demo_card, notify_client_decision
 from bot.views.booking import admin_decided_text
 
 router = Router(name="admin_booking_actions")
@@ -37,16 +37,11 @@ async def decide_booking(
         await callback.answer(texts.ADMIN_ALREADY_DECIDED, show_alert=True)
         return
 
+    card = admin_decided_text(
+        booking, config, confirmed=confirmed, admin_name=admin_name, decided_at=booking.updated_at
+    )
     if isinstance(callback.message, Message):
-        await callback.message.edit_text(
-            admin_decided_text(
-                booking,
-                config,
-                confirmed=confirmed,
-                admin_name=admin_name,
-                decided_at=booking.updated_at,
-            ),
-            reply_markup=None,
-        )
+        await callback.message.edit_text(card, reply_markup=None)
+    await close_demo_card(bot, booking, booking.demo_message_id, card)  # the visitor's copy
     await callback.answer(texts.ADMIN_DONE_CONFIRMED if confirmed else texts.ADMIN_DONE_REJECTED)
     await notify_client_decision(bot, config, booking, confirmed=confirmed)

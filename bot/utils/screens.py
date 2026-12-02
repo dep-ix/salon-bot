@@ -11,6 +11,7 @@ from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
 logger = logging.getLogger(__name__)
 
 NOT_MODIFIED = "message is not modified"
+CAPTION_LIMIT = 1024  # Telegram limit for a photo caption (a text message allows 4096)
 
 
 async def edit_screen(
@@ -37,15 +38,18 @@ async def edit_screen(
             raise
 
 
-async def show_screen(callback: CallbackQuery, text: str, markup: InlineKeyboardMarkup) -> None:
+async def show_screen(
+    callback: CallbackQuery, text: str, markup: InlineKeyboardMarkup | None
+) -> None:
     """Edits the message under the pressed button.
 
-    Falls back to a new message if the old one is no longer accessible.
+    Falls back to a new message if the old one is no longer accessible, or if it is an old
+    photo menu (stage 3 and earlier) and the text does not fit into a photo caption.
     """
     message = callback.message
     bot = callback.bot
     assert bot is not None
-    if not isinstance(message, Message):
+    if not isinstance(message, Message) or (message.photo and len(text) > CAPTION_LIMIT):
         await bot.send_message(callback.from_user.id, text, reply_markup=markup)
         return
     await edit_screen(

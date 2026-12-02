@@ -21,6 +21,7 @@ from bot.keyboards.booking import (
     parse_slot_value,
 )
 from bot.services.booking import BookingRequest, BookingService, SlotTakenError
+from bot.services.demo import send_demo_card_if_needed
 from bot.services.draft import Key, load_draft
 from bot.services.notifications import send_admin_card
 from bot.views.booking import created_text
@@ -72,6 +73,9 @@ async def confirm_booking(
     message_id = await send_admin_card(bot, settings, config, booking)
     if message_id is not None:
         await booking_service.set_admin_message(booking.id, message_id)
+    await send_demo_card_if_needed(
+        bot, config, settings, booking_service, booking, callback.from_user.id
+    )
 
 
 @router.callback_query(BookingFlow.confirm, BookingCallback.filter(F.action == BookingAction.EDIT))

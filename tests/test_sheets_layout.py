@@ -167,7 +167,9 @@ def test_summary_periods(config: AppConfig) -> None:
     grid = layout.summary_cells(config.masters, "₽")
     rows = layout.SUMMARY_PERIOD_ROWS
     labels = [value(grid[rows[p]][layout.SummaryCol.LABEL]) for p in Period]
-    assert labels == ["Сегодня", "Ближайшие 7 дней", "Этот месяц"]
+    assert labels == [
+        "Сегодня", "Ближайшие 7 дней", "Этот месяц", "Последние 7 дней", "Последние 30 дней"
+    ]
 
     today = formula(grid, rows[Period.TODAY], layout.SummaryCol.BOOKINGS)
     assert today == "+".join(
@@ -183,6 +185,8 @@ def test_summary_periods(config: AppConfig) -> None:
     assert "\">=\"&EOMONTH(TODAY();-1)+1;" in month and "\"<=\"&EOMONTH(TODAY();0);" in month
     for status in ("Отклонена", "Отменена", "Неявка"):
         assert status not in month
+    last_30 = formula(grid, rows[Period.LAST_30_DAYS], layout.SummaryCol.BOOKINGS)
+    assert "\">=\"&TODAY()-29;" in last_30 and "\"<=\"&TODAY();" in last_30
 
 
 def test_summary_period_dates_are_text_without_dashes(config: AppConfig) -> None:
@@ -206,7 +210,41 @@ def test_summary_master_table(config: AppConfig) -> None:
     count = formula(grid, first, layout.MasterCol.BOOKINGS)
     assert f"'Записи'!$F:$F;$A{first + 1};" in count  # A1 row of this master
     assert "TODAY()+6" in count
-    assert len(grid) == first + len(config.masters)
+    assert len(grid) >= first + len(config.masters)
+
+
+def test_summary_daily_table(config: AppConfig) -> None:
+    grid = layout.summary_cells(config.masters, "₽")
+    first = layout.SUMMARY_DAILY_FIRST_ROW
+    day, count = layout.DailyCol.DAY, layout.DailyCol.BOOKINGS
+    assert formula(grid, first, day) == (
+        '=CHOOSE(WEEKDAY(TODAY();2);"Пн";"Вт";"Ср";"Чт";"Пт";"Сб";"Вс")&" "&TEXT(TODAY();"dd.mm")'
+    )
+    assert "TODAY()+13" in formula(grid, first + 13, day)
+    assert formula(grid, first + 1, count).startswith("=COUNTIFS('Записи'!$G:$G;TODAY()+1;")
+    # Masters and the daily table share rows without overwriting each other.
+    master_row = layout.SUMMARY_MASTERS_FIRST_ROW
+    assert value(grid[master_row][layout.MasterCol.NAME]) == "Анна"
+    assert "TODAY()" in formula(grid, master_row, day)
+
+
+def test_daily_chart_request(config: AppConfig) -> None:
+    request = layout.daily_chart_request(7, len(config.masters), config.google_sheets)
+    chart = request["addChart"]["chart"]
+    assert chart["spec"]["title"] == texts.SHEET_SUMMARY_CHART_TITLE
+    series = chart["spec"]["basicChart"]["series"][0]["series"]["sourceRange"]["sources"][0]
+    assert series["startColumnIndex"] == layout.DailyCol.BOOKINGS
+    assert series["endRowIndex"] - series["startRowIndex"] == 14
+    anchor = chart["position"]["overlayPosition"]["anchorCell"]
+    assert anchor["rowIndex"] > layout.SUMMARY_MASTERS_FIRST_ROW + len(config.masters)
+
+
+def test_own_chart_ids() -> None:
+    charts = [
+        {"chartId": 5, "spec": {"title": texts.SHEET_SUMMARY_CHART_TITLE}},
+        {"chartId": 6, "spec": {"title": "Owner's chart"}},
+    ]
+    assert layout.own_chart_ids(charts) == [5]
 
 
 def test_summary_formulas_use_semicolons_only(config: AppConfig) -> None:
@@ -222,12 +260,17 @@ def test_summary_formulas_use_semicolons_only(config: AppConfig) -> None:
 
 def test_summary_requests_clear_then_write(config: AppConfig) -> None:
     requests = layout.summary_requests(7, config)
-    assert requests[0] == {
+    grid_size = requests[0]["updateSheetProperties"]["properties"]["gridProperties"]
+    assert grid_size["columnCount"] == layout.SUMMARY_COLUMNS
+    assert requests[1] == {
         "updateCells": {"range": {"sheetId": 7}, "fields": layout.STYLED_FIELDS}
     }
-    rows = requests[1]["updateCells"]["rows"]
+    rows = requests[2]["updateCells"]["rows"]
     header = rows[layout.SUMMARY_MASTERS_HEADER_ROW]["values"]
-    assert [value(c) for c in header] == list(layout.SUMMARY_MASTER_HEADER)
+    assert [value(c) for c in header[: len(layout.SUMMARY_MASTER_HEADER)]] == list(
+        layout.SUMMARY_MASTER_HEADER
+    )
+    assert "addChart" in requests[-1]
     periods_header = rows[layout.SUMMARY_PERIODS_HEADER_ROW]["values"]
     assert periods_header[0]["userEnteredFormat"]["textFormat"]["bold"] is True
 

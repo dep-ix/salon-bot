@@ -31,7 +31,8 @@ from bot.db.models import Booking, BookingStatus, Client
 from bot.services.sheets import layout
 from bot.services.sheets.google import GoogleBookingSheet, explain_error
 from bot.services.sheets.sync import SheetSync
-from bot.services.summary import Period, Summary, compute, period_text
+from bot.services.summary import Period, Summary, compute, daily_days, period_text
+from bot.utils.formatting import format_date_short
 
 TEST_CLIENT_NAME = "Проверка"
 TEST_CLIENT_PHONE = "+70000000000"
@@ -87,16 +88,27 @@ def check_bookings(rows: Sequence[Sequence[Any]], bookings: Sequence[Booking]) -
     header = [str(value) for value in (rows[0] if rows else [])]
     checks = [_same("«Записи» header", header, list(texts.SHEET_COLUMNS))]
     found: dict[int, list[str]] = {}
+    reviews: dict[int, tuple[object, object]] = {}
     for row in rows[layout.HEADER_ROWS :]:
         booking_id = layout.as_booking_id(_at(row, layout.Col.ID))
         if booking_id is not None:
             found.setdefault(booking_id, []).append(str(_at(row, layout.Col.STATUS)))
+            reviews.setdefault(
+                booking_id,
+                (_normalize(_at(row, layout.Col.RATING)), _at(row, layout.Col.COMMENT)),
+            )
     missing = [b.id for b in bookings if b.id not in found]
     doubled = sorted(i for i, statuses in found.items() if len(statuses) > 1)
     wrong = [
         b.id
         for b in bookings
         if b.id in found and found[b.id][0] != texts.SHEET_STATUSES[b.status.value]
+    ]
+    wrong_review = [
+        b.id
+        for b in bookings
+        if b.id in reviews
+        and reviews[b.id] != ("" if b.rating is None else b.rating, b.review_comment or "")
     ]
     checks.append(
         Check(
@@ -106,6 +118,14 @@ def check_bookings(rows: Sequence[Sequence[Any]], bookings: Sequence[Booking]) -
             + (f"; missing №{missing}" if missing else "")
             + (f"; repeated №{doubled}" if doubled else "")
             + (f"; wrong status №{wrong}" if wrong else ""),
+        )
+    )
+    checks.append(
+        Check(
+            "«Записи» оценки и комментарии",
+            not wrong_review,
+            f"{sum(1 for b in bookings if b.rating is not None)} rated bookings"
+            + (f"; wrong №{wrong_review}" if wrong_review else ""),
         )
     )
     return checks
@@ -135,6 +155,13 @@ def check_summary(
             _same(f"{name}, имя", _cell(values, row, layout.MasterCol.NAME), master),
             _same(f"{name}, записей", _cell(values, row, layout.MasterCol.BOOKINGS), totals.bookings),
             _same(f"{name}, выручка", _cell(values, row, layout.MasterCol.REVENUE), totals.revenue),
+        ]
+    for offset, day in enumerate(daily_days(today)):
+        row = layout.SUMMARY_DAILY_FIRST_ROW + offset
+        name = f"«Сводка» по дням {format_date_short(day)}"
+        checks += [
+            _same(f"{name}, день", _cell(formatted, row, layout.DailyCol.DAY), format_date_short(day)),
+            _same(f"{name}, записей", _cell(values, row, layout.DailyCol.BOOKINGS), expected.daily[day]),
         ]
     return checks
 

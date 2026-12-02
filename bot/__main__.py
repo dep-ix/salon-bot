@@ -21,14 +21,21 @@ from bot.handlers.errors import on_error
 from bot.logging_setup import setup_logging
 from bot.services.admin import AdminService
 from bot.services.booking import BookingService
+from bot.services import reminders as reminder_jobs
+from bot.services import reviews as review_jobs
 from bot.services.reminders import ReminderWorker
-from bot.services.sheets.sync import build_sheet_sync
+from bot.services.reviews import ReviewWorker
+from bot.services.scheduler import BackgroundJobs
+from bot.services.sheets.sync import SheetSync, build_sheet_sync
 
 logger = logging.getLogger("bot")
 
 
 def build_dispatcher(
-    config: AppConfig, settings: Settings, booking_service: BookingService
+    config: AppConfig,
+    settings: Settings,
+    booking_service: BookingService,
+    sheet_sync: SheetSync | None = None,
 ) -> Dispatcher:
     # Event isolation: updates of one user are handled one at a time,
     # so a double tap can never run the same step twice in parallel.
@@ -38,6 +45,7 @@ def build_dispatcher(
         settings=settings,
         booking_service=booking_service,
         admin_service=AdminService(booking_service),
+        sheet_sync=sheet_sync,
     )
     dispatcher.errors.register(on_error)
     dispatcher.include_router(build_root_router())
@@ -59,24 +67,30 @@ async def run() -> None:
     sessions = create_session_factory(engine)
     sheet_sync = build_sheet_sync(config, settings, sessions)
     booking_service = BookingService(
-        config, sessions, on_change=sheet_sync.wake if sheet_sync else None
+        config,
+        sessions,
+        on_change=sheet_sync.wake if sheet_sync else None,
+        admin_ids=settings.admin_ids,
     )
 
     bot = Bot(
         token=settings.bot_token.get_secret_value(),
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
     )
-    dispatcher = build_dispatcher(config, settings, booking_service)
+    dispatcher = build_dispatcher(config, settings, booking_service, sheet_sync)
     sync_task = asyncio.create_task(sheet_sync.run()) if sheet_sync else None
-    reminders = ReminderWorker(bot, config, sessions)
+    jobs = BackgroundJobs(config.locale.tz)
+    every = config.reminders.check_interval_seconds
+    jobs.add(reminder_jobs.JOB_ID, ReminderWorker(bot, config, sessions).check, every)
+    jobs.add(review_jobs.JOB_ID, ReviewWorker(bot, config, sessions).check, every)
     try:
         me = await bot.get_me()
         logger.info("Starting @%s (salon: %s)", me.username, config.salon.name)
         await setup_bot_profile(bot, config, settings)
-        reminders.start()  # reads due reminders from the database, so restarts are safe
+        jobs.start()  # reads due reminders and reviews from the database: restarts are safe
         await dispatcher.start_polling(bot)
     finally:
-        reminders.stop()
+        jobs.stop()
         if sync_task is not None:
             sync_task.cancel()
             with suppress(asyncio.CancelledError):

@@ -27,13 +27,16 @@ HTTP_NOT_FOUND = 404
 HTTP_TOO_MANY_REQUESTS = 429
 MAX_SHEET_ID = 2**31 - 1
 ID_COLUMN = layout.column_letter(layout.Col.ID)
-METADATA_FIELDS = "sheets(properties(sheetId,title),conditionalFormats)"
+METADATA_FIELDS = (
+    "sheets(properties(sheetId,title),conditionalFormats,charts(chartId,spec(title)))"
+)
 
 
 @dataclass(frozen=True, slots=True)
 class _SheetInfo:
     id: int
     rules: list[dict[str, Any]]  # conditional format rules, in order
+    charts: list[dict[str, Any]]
 
 
 def _sheets_by_title(metadata: Mapping[str, Any]) -> dict[str, _SheetInfo]:
@@ -41,6 +44,7 @@ def _sheets_by_title(metadata: Mapping[str, Any]) -> dict[str, _SheetInfo]:
         sheet["properties"]["title"]: _SheetInfo(
             id=sheet["properties"].get("sheetId", 0),  # the API omits a zero id
             rules=list(sheet.get("conditionalFormats", [])),
+            charts=list(sheet.get("charts", [])),
         )
         for sheet in metadata.get("sheets", [])
     }
@@ -95,11 +99,16 @@ class GoogleBookingSheet:
                     texts.SHEET_SUMMARY,
                     index=1,
                     rows=layout.SUMMARY_INITIAL_ROWS,
-                    columns=len(layout.SUMMARY_WIDTHS),
+                    columns=layout.SUMMARY_COLUMNS,
                 )
             )
         else:
             summary_id = summary.id
+            # The chart is added again below; the old one would stay on top of it.
+            requests += [
+                layout.delete_chart_request(chart_id)
+                for chart_id in layout.own_chart_ids(summary.charts)
+            ]
         requests += layout.summary_requests(summary_id, self._config)
         requests += [
             layout.delete_sheet_request(sheet.id) for sheet in self._empty_default_sheets(sheets)
@@ -157,6 +166,23 @@ class GoogleBookingSheet:
         id_column = columns[0]
         requests = layout.upsert_requests(self._bookings_sheet_id, id_column, rows)
         spreadsheet.batch_update({"requests": requests})
+
+    def replace_all(self, rows: Sequence[SheetRow]) -> None:
+        """Clears every row under the header and writes `rows` in batches (demo reset).
+
+        The header, filter, widths and color rules stay: only cell values are cleared.
+        """
+        spreadsheet = self._open()
+        if self._bookings_sheet_id is None:
+            raise RuntimeError("prepare() must be called first")
+        first_data_row = layout.HEADER_ROWS + 1
+        last_column = layout.column_letter(max(layout.Col))
+        data = f"{layout.quote_sheet(texts.SHEET_BOOKINGS)}!{ID_COLUMN}{first_data_row}:{last_column}"
+        spreadsheet.values_batch_clear(body={"ranges": [data]})
+        size = self._config.google_sheets.batch_size
+        for start in range(0, len(rows), size):
+            requests = layout.upsert_requests(self._bookings_sheet_id, [], rows[start : start + size])
+            spreadsheet.batch_update({"requests": requests})
 
     def _open(self) -> Spreadsheet:
         if self._spreadsheet is None:

@@ -12,10 +12,8 @@ import logging
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from enum import StrEnum
-from typing import Any
 
 from aiogram import Bot
-from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from bot.config import AppConfig, Reminders
@@ -27,7 +25,7 @@ from bot.services.notifications import SendResult, send_reminder
 logger = logging.getLogger(__name__)
 
 Clock = Callable[[], datetime]
-JOB_ID = "reminders"
+JOB_ID = "reminders"  # the job name in bot/services/scheduler.py
 
 
 class ReminderKind(StrEnum):
@@ -98,26 +96,6 @@ class ReminderWorker:
         self._sessions = sessions
         self._tz = config.locale.tz
         self._clock = clock or (lambda: datetime.now(self._tz))
-        self._scheduler: Any = None  # APScheduler has no type hints
-
-    def start(self) -> None:
-        scheduler = AsyncIOScheduler(timezone=self._tz)
-        scheduler.add_job(
-            self.check,
-            "interval",
-            seconds=self._rules.check_interval_seconds,
-            id=JOB_ID,
-            next_run_time=datetime.now(self._tz),  # right after a start: catches up missed ones
-            max_instances=1,
-            coalesce=True,
-        )
-        scheduler.start()
-        self._scheduler = scheduler
-
-    def stop(self) -> None:
-        if self._scheduler is not None:
-            self._scheduler.shutdown(wait=False)
-            self._scheduler = None
 
     async def check(self) -> int:
         """Sends every due reminder. Returns how many were sent."""

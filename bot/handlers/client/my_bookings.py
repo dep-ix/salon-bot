@@ -24,6 +24,7 @@ from bot.services.booking import (
     SlotTakenError,
     TooLateToChangeError,
 )
+from bot.services.demo import send_demo_card_if_needed
 from bot.services.notifications import notify_client_cancelled, notify_moved, notify_will_come
 from bot.utils.screens import show_screen
 from bot.views import manage as views
@@ -205,6 +206,9 @@ async def move_save(
     message_id = await notify_moved(bot, settings, config, moved)
     if message_id is not None:
         await booking_service.set_admin_message(moved.booking.id, message_id)
+    await send_demo_card_if_needed(
+        bot, config, settings, booking_service, moved.booking, callback.from_user.id
+    )
 
 
 # --- cancel ---

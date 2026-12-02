@@ -38,6 +38,25 @@ def work_day_for(master: Master, day: date) -> WorkDay | None:
     return master.schedule.get(Weekday.from_date(day))
 
 
+def working_intervals(master: Master, day: date, tz: ZoneInfo) -> list[Interval]:
+    """The master's working time on `day` without the break (empty on a day off)."""
+    work_day = work_day_for(master, day)
+    if work_day is None:
+        return []
+    start, end = at(day, work_day.start, tz), at(day, work_day.end, tz)
+    if work_day.break_ is None:
+        return [Interval(start, end)]
+    return [
+        Interval(start, at(day, work_day.break_.start, tz)),
+        Interval(at(day, work_day.break_.end, tz), end),
+    ]
+
+
+def overlap(first: Interval, second: Interval) -> timedelta:
+    """Length of the common part of two intervals (zero if they do not overlap)."""
+    return max(timedelta(), min(first.end, second.end) - max(first.start, second.start))
+
+
 def master_free_starts(
     *,
     day: date,

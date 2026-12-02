@@ -17,6 +17,7 @@ from bot.db.models import (
 )
 from bot.services.booking import BookingService
 from bot.services.slots import Interval, at, day_interval, horizon_days, work_day_for
+from bot.services.stats import Stats, compute_stats, stats_fetch_range, stats_period
 
 logger = logging.getLogger(__name__)
 
@@ -68,6 +69,19 @@ class AdminService:
     async def booking(self, booking_id: int) -> Booking | None:
         async with self._sessions() as session:
             return await repo.get_booking(session, booking_id)
+
+    # --- «📊 Статистика» ---
+
+    async def stats(self, days: int) -> Stats:
+        today = self.today()
+        period = stats_period(days)
+        dates = stats_fetch_range(period, today)
+        start = day_interval(dates.first, self._tz).start
+        end = day_interval(dates.last, self._tz).end
+        async with self._sessions() as session:
+            bookings = await repo.bookings_overlapping(session, start, end, statuses=list(BookingStatus))
+            blocks = await repo.blocks_overlapping(session, start, end)
+        return compute_stats(bookings, blocks, self._config, period, today, self.now())
 
     # --- visit outcome ---
 

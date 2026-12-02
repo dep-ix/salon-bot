@@ -17,6 +17,9 @@ from bot import texts
 from bot.db.models import COUNTED_STATUSES, Booking
 
 NEXT_DAYS = 7  # «Ближайшие 7 дней»: today and the next 6 days
+LAST_SHORT_DAYS = 7  # «Последние 7 дней»: the 6 days before today and today
+LAST_LONG_DAYS = 30  # «Последние 30 дней»
+DAILY_DAYS = 14  # the «Записи по дням» chart: today and the next 13 days
 DAY_MONTH_FORMAT = "%d.%m"
 
 
@@ -24,6 +27,8 @@ class Period(StrEnum):
     TODAY = "today"
     NEXT_7_DAYS = "next_7_days"
     MONTH = "month"
+    LAST_7_DAYS = "last_7_days"
+    LAST_30_DAYS = "last_30_days"
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,6 +54,7 @@ class Totals:
 class Summary:
     periods: dict[Period, Totals] = field(default_factory=lambda: {p: Totals() for p in Period})
     masters: dict[str, Totals] = field(default_factory=dict)  # by master name, next 7 days
+    daily: dict[date, int] = field(default_factory=dict)  # bookings per visit day, chart
 
 
 def period_range(period: Period, today: date) -> DateRange:
@@ -60,6 +66,10 @@ def period_range(period: Period, today: date) -> DateRange:
         case Period.MONTH:
             last_day = calendar.monthrange(today.year, today.month)[1]
             return DateRange(today.replace(day=1), today.replace(day=last_day))
+        case Period.LAST_7_DAYS:
+            return DateRange(today - timedelta(days=LAST_SHORT_DAYS - 1), today)
+        case Period.LAST_30_DAYS:
+            return DateRange(today - timedelta(days=LAST_LONG_DAYS - 1), today)
 
 
 def period_text(period: Period, today: date) -> str:
@@ -77,7 +87,10 @@ def compute(
     bookings: Iterable[Booking], master_names: Sequence[str], today: date, tz: ZoneInfo
 ) -> Summary:
     """Counts bookings by visit date. Revenue is the stored (minimum) price."""
-    summary = Summary(masters={name: Totals() for name in master_names})
+    summary = Summary(
+        masters={name: Totals() for name in master_names},
+        daily={day: 0 for day in daily_days(today)},
+    )
     ranges = {period: period_range(period, today) for period in Period}
     for booking in bookings:
         if booking.status not in COUNTED_STATUSES:
@@ -88,4 +101,10 @@ def compute(
                 summary.periods[period].add(booking.price)
         if visit_day in ranges[Period.NEXT_7_DAYS] and booking.master_name in summary.masters:
             summary.masters[booking.master_name].add(booking.price)
+        if visit_day in summary.daily:
+            summary.daily[visit_day] += 1
     return summary
+
+
+def daily_days(today: date) -> list[date]:
+    return [today + timedelta(days=offset) for offset in range(DAILY_DAYS)]

@@ -103,6 +103,7 @@ def settings(monkeypatch: pytest.MonkeyPatch) -> Settings:
     monkeypatch.setenv("BOT_TOKEN", "42:TEST")
     monkeypatch.setenv("ADMIN_IDS", str(ADMIN["id"]))
     monkeypatch.setenv("ADMIN_CHAT_ID", str(ADMIN_CHAT))
+    monkeypatch.setenv("DEMO_MODE", "false")  # demo mode has its own tests
     return Settings(_env_file=None)  # type: ignore[call-arg]
 
 

@@ -13,7 +13,9 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from bot import texts
 from bot.config import Master
 from bot.db.models import BlockedTime, Booking, BookingStatus
+from bot.services.stats import DEFAULT_STATS_DAYS, STATS_PERIODS
 from bot.utils.formatting import format_date_short, format_time
+from bot.views.stats import days_label
 
 DAY_COLUMNS = 3
 TIME_COLUMNS = 4
@@ -44,6 +46,7 @@ class PanelAction(StrEnum):
     BLOCK_SAVE = "bsv"
     BLOCK_CANCEL = "bcn"  # item: block id
     BLOCK_REOPEN = "bro"  # item: block id
+    STATS = "st"  # item: period length in days
 
 
 class AdminCallback(CallbackData, prefix="ap"):
@@ -88,7 +91,21 @@ def _markup(*rows: list[InlineKeyboardButton]) -> InlineKeyboardMarkup:
 def panel_keyboard() -> InlineKeyboardMarkup:
     return _markup(
         [_button(texts.BTN_SCHEDULE, PanelAction.SCHEDULE)],
+        [_button(texts.BTN_STATS, PanelAction.STATS, item=DEFAULT_STATS_DAYS)],
         [_button(texts.BTN_BLOCK_TIME, PanelAction.BLOCK)],
+    )
+
+
+def stats_switch_days(current: int) -> int:
+    """The other period: 7 days <-> 30 days."""
+    return next((days for days in STATS_PERIODS if days != current), current)
+
+
+def stats_keyboard(current_days: int) -> InlineKeyboardMarkup:
+    other = stats_switch_days(current_days)
+    return _markup(
+        [_button(texts.BTN_STATS_PERIOD.format(days=days_label(other)), PanelAction.STATS, item=other)],
+        [_button(texts.BTN_BACK, PanelAction.PANEL)],
     )
 
 

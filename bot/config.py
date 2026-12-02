@@ -22,7 +22,7 @@ from pydantic import (
 )
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
-from bot.db.models import BookingStatus
+from bot.db.models import COMMENT_COLUMN_LENGTH, BookingStatus
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CONFIG_PATH = PROJECT_ROOT / "config.yaml"
@@ -98,6 +98,7 @@ class Salon(_Strict):
     city: str
     address: str
     phone: str
+    map_url: HttpUrl
     opening_hours: dict[Weekday, TimeRange | None]
 
 
@@ -153,10 +154,22 @@ class Reviews(_Strict):
     button_text: str = Field(min_length=1)
     # A confirmed booking with no outcome mark counts as attended this long after it ends.
     auto_attended_after_hours: int = Field(ge=0)
+    # «Как всё прошло?» `request_after_hours` after the visit ends, never later than the window.
+    request_after_hours: int = Field(ge=0)
+    request_window_hours: int = Field(gt=0)
+    comment_max_length: int = Field(gt=0, le=COMMENT_COLUMN_LENGTH)
 
     @property
     def auto_attended_after(self) -> timedelta:
         return timedelta(hours=self.auto_attended_after_hours)
+
+    @property
+    def request_after(self) -> timedelta:
+        return timedelta(hours=self.request_after_hours)
+
+    @property
+    def request_window(self) -> timedelta:
+        return timedelta(hours=self.request_window_hours)
 
 
 class Reminders(_Strict):
@@ -185,12 +198,42 @@ class AdminPanel(_Strict):
     schedule_days_back: int = Field(ge=0)  # «📅 Другой день» also shows past days
 
 
+Share = Annotated[float, Field(ge=0, le=1)]
+
+
+class DemoSeed(_Strict):
+    """Fictional data for /demo_reset and scripts/seed_demo.py."""
+
+    random_seed: int
+    past_days: int = Field(gt=0)
+    future_occupancy_min: Share
+    future_occupancy_max: Share
+    past_occupancy: Share
+    rated_share: Share
+    unmarked_yesterday: int = Field(ge=0)
+
+    @model_validator(mode="after")
+    def _check_range(self) -> Self:
+        if self.future_occupancy_min > self.future_occupancy_max:
+            raise ValueError("future_occupancy_min must not be greater than future_occupancy_max")
+        return self
+
+
 class Assets(_Strict):
     banner: Path
+    avatar: Path
 
     @property
     def banner_path(self) -> Path:
-        return self.banner if self.banner.is_absolute() else PROJECT_ROOT / self.banner
+        return _from_root(self.banner)
+
+    @property
+    def avatar_path(self) -> Path:
+        return _from_root(self.avatar)
+
+
+def _from_root(path: Path) -> Path:
+    return path if path.is_absolute() else PROJECT_ROOT / path
 
 
 class LoggingConfig(_Strict):
@@ -264,6 +307,7 @@ class AppConfig(_Strict):
     reviews: Reviews
     reminders: Reminders
     admin: AdminPanel
+    demo: DemoSeed
     assets: Assets
     logging: LoggingConfig
     google_sheets: GoogleSheetsConfig

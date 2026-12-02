@@ -19,7 +19,7 @@ from zoneinfo import ZoneInfo
 from bot import texts
 from bot.config import AppConfig, GoogleSheetsConfig, Master
 from bot.db.models import COUNTED_STATUSES, Booking
-from bot.services.summary import NEXT_DAYS, Period
+from bot.services.summary import DAILY_DAYS, LAST_LONG_DAYS, LAST_SHORT_DAYS, NEXT_DAYS, Period
 from bot.utils.contacts import format_phone
 
 Cell = dict[str, Any]  # Sheets API CellData
@@ -58,7 +58,6 @@ COLUMN_WIDTHS: dict[Col, int] = {
     Col.RATING: 100,
     Col.COMMENT: 280,
 }
-SUMMARY_WIDTHS = (250, 160, 110, 140)  # columns A, B, C, D of «Сводка»
 BOOKINGS_INITIAL_ROWS = 1000
 SUMMARY_INITIAL_ROWS = 50
 HEADER_ROWS = 1
@@ -152,8 +151,10 @@ def booking_row(booking: Booking, config: AppConfig) -> SheetRow:
             booking.price, "CURRENCY", price_pattern(currency, price_from=booking.price_from)
         ),
         Col.STATUS: _text(texts.SHEET_STATUSES[booking.status.value]),
-        Col.RATING: _empty(),  # filled by reviews (stage 4)
-        Col.COMMENT: _empty(),
+        Col.RATING: _empty() if booking.rating is None else _number(
+            booking.rating, "NUMBER", INTEGER_PATTERN
+        ),
+        Col.COMMENT: _text(booking.review_comment) if booking.review_comment else _empty(),
     }
     return SheetRow(booking.id, [cells[col] for col in Col])
 
@@ -414,23 +415,49 @@ class MasterCol(IntEnum):
     REVENUE = 2
 
 
+class DailyCol(IntEnum):
+    """Columns of the «Записи по дням» table (the data of the chart)."""
+
+    DAY = 5
+    BOOKINGS = 6
+
+
 # 0-based row positions in «Сводка» (scripts/check_sheets.py reads the same cells).
 SUMMARY_PERIODS_HEADER_ROW = 3
-SUMMARY_PERIOD_ROWS: dict[Period, int] = {Period.TODAY: 4, Period.NEXT_7_DAYS: 5, Period.MONTH: 6}
-SUMMARY_MASTERS_TITLE_ROW = 8
-SUMMARY_MASTERS_HEADER_ROW = 9
-SUMMARY_MASTERS_FIRST_ROW = 10
+SUMMARY_PERIOD_ROWS: dict[Period, int] = {
+    period: SUMMARY_PERIODS_HEADER_ROW + 1 + offset
+    for offset, period in enumerate(
+        (Period.TODAY, Period.NEXT_7_DAYS, Period.MONTH, Period.LAST_7_DAYS, Period.LAST_30_DAYS)
+    )
+}
+SUMMARY_MASTERS_TITLE_ROW = max(SUMMARY_PERIOD_ROWS.values()) + 2
+SUMMARY_MASTERS_HEADER_ROW = SUMMARY_MASTERS_TITLE_ROW + 1
+SUMMARY_MASTERS_FIRST_ROW = SUMMARY_MASTERS_HEADER_ROW + 1
+SUMMARY_DAILY_TITLE_ROW = SUMMARY_PERIODS_HEADER_ROW - 1
+SUMMARY_DAILY_HEADER_ROW = SUMMARY_PERIODS_HEADER_ROW
+SUMMARY_DAILY_FIRST_ROW = SUMMARY_DAILY_HEADER_ROW + 1
+SUMMARY_CHART_GAP_ROWS = 2  # empty rows between the masters table and the chart
+
+# Columns A..G: periods and masters (A-D), a narrow gap (E), «Записи по дням» (F-G).
+SUMMARY_WIDTHS = (250, 160, 110, 140, 40, 120, 100)
+SUMMARY_COLUMNS = len(SUMMARY_WIDTHS)
+CHART_WIDTH_PIXELS = sum(SUMMARY_WIDTHS[: len(SummaryCol)])
+CHART_HEIGHT_PIXELS = 320
 
 SUMMARY_PERIOD_LABELS: dict[Period, str] = {
     Period.TODAY: texts.SHEET_SUMMARY_TODAY,
     Period.NEXT_7_DAYS: texts.SHEET_SUMMARY_NEXT_7_DAYS,
     Period.MONTH: texts.SHEET_SUMMARY_MONTH,
+    Period.LAST_7_DAYS: texts.SHEET_SUMMARY_LAST_7_DAYS,
+    Period.LAST_30_DAYS: texts.SHEET_SUMMARY_LAST_30_DAYS,
 }
 # First and last visit date of each period, as spreadsheet expressions.
 _PERIOD_BOUNDS: dict[Period, tuple[str, str]] = {
     Period.TODAY: ("TODAY()", "TODAY()"),
     Period.NEXT_7_DAYS: ("TODAY()", f"TODAY()+{NEXT_DAYS - 1}"),
     Period.MONTH: (f"EOMONTH(TODAY(){ARG}-1)+1", f"EOMONTH(TODAY(){ARG}0)"),
+    Period.LAST_7_DAYS: (f"TODAY()-{LAST_SHORT_DAYS - 1}", "TODAY()"),
+    Period.LAST_30_DAYS: (f"TODAY()-{LAST_LONG_DAYS - 1}", "TODAY()"),
 }
 SUMMARY_PERIODS_HEADER = (
     texts.SHEET_SUMMARY_PERIOD_HEADER,
@@ -443,7 +470,9 @@ SUMMARY_MASTER_HEADER = (
     texts.SHEET_SUMMARY_BOOKINGS_HEADER,
     texts.SHEET_SUMMARY_REVENUE_HEADER,
 )
+SUMMARY_DAILY_HEADER = (texts.SHEET_SUMMARY_DAY_HEADER, texts.SHEET_SUMMARY_BOOKINGS_HEADER)
 SHEET_DAY_MONTH = "dd.mm"  # TEXT() pattern, matches summary.DAY_MONTH_FORMAT
+WEEKDAY_MONDAY_FIRST = 2  # WEEKDAY(date; 2): Monday = 1
 
 
 @dataclass(frozen=True, slots=True)
@@ -503,6 +532,18 @@ def period_dates_formula(period: Period) -> str:
     )
 
 
+def _day_expression(offset: int) -> str:
+    return f"TODAY()+{offset}" if offset else "TODAY()"
+
+
+def daily_label_formula(offset: int) -> str:
+    """«Ср 02.12»: the weekday comes from texts.py, so it does not depend on the locale."""
+    day = _day_expression(offset)
+    weekdays = ARG.join(_quoted(name) for name in texts.WEEKDAYS_SHORT)
+    weekday = f"CHOOSE(WEEKDAY({day}{ARG}{WEEKDAY_MONDAY_FIRST}){ARG}{weekdays})"
+    return template_formula(texts.SHEET_SUMMARY_DAY, weekday=weekday, date=_as_day_month(day))
+
+
 def summary_cells(masters: Sequence[Master], currency: str) -> list[list[Cell]]:
     """The «Сводка» grid from A1 (header rows are styled by summary_requests())."""
     ranges = _Ranges(texts.SHEET_BOOKINGS)
@@ -515,7 +556,8 @@ def summary_cells(masters: Sequence[Master], currency: str) -> list[list[Cell]]:
         formula = _counted("SUMIFS", criteria, ranges, Col.PRICE)
         return {**_formula(formula), **_number_format("CURRENCY", money)}
 
-    grid: list[list[Cell]] = [[] for _ in range(SUMMARY_MASTERS_FIRST_ROW)]
+    rows = max(SUMMARY_MASTERS_FIRST_ROW + len(masters), SUMMARY_DAILY_FIRST_ROW + DAILY_DAYS)
+    grid: list[list[Cell]] = [[] for _ in range(rows)]
     grid[0] = [_styled_text(texts.SHEET_SUMMARY_TITLE, {"bold": True, "fontSize": TITLE_FONT_SIZE})]
     grid[1] = [
         _styled_text(texts.SHEET_SUMMARY_NOTE, {"italic": True, "foregroundColor": rgb(NOTE_TEXT_COLOR)})
@@ -535,8 +577,26 @@ def summary_cells(masters: Sequence[Master], currency: str) -> list[list[Cell]]:
     for offset, master in enumerate(masters):
         a1_row = SUMMARY_MASTERS_FIRST_ROW + offset + 1
         criteria = f"{ranges(Col.MASTER)}{ARG}$A{a1_row}{ARG}{next_days}"
-        grid.append([_text(master.name), count(criteria), revenue(criteria)])
+        grid[SUMMARY_MASTERS_FIRST_ROW + offset] = [
+            _text(master.name), count(criteria), revenue(criteria)
+        ]
+    _place(grid, SUMMARY_DAILY_TITLE_ROW, DailyCol.DAY, [
+        _styled_text(texts.SHEET_SUMMARY_DAILY_TITLE, {"bold": True})
+    ])
+    _place(grid, SUMMARY_DAILY_HEADER_ROW, DailyCol.DAY, [_text(t) for t in SUMMARY_DAILY_HEADER])
+    for offset in range(DAILY_DAYS):
+        criteria = f"{ranges(Col.DATE)}{ARG}{_day_expression(offset)}"
+        _place(grid, SUMMARY_DAILY_FIRST_ROW + offset, DailyCol.DAY, [
+            _formula(daily_label_formula(offset)), count(criteria)
+        ])
     return grid
+
+
+def _place(grid: list[list[Cell]], row: int, column: int, cells: Sequence[Cell]) -> None:
+    """Puts cells into a grid row starting at `column`, padding with empty cells."""
+    line = grid[row]
+    line.extend(_empty() for _ in range(column + len(cells) - len(line)))
+    line[column : column + len(cells)] = list(cells)
 
 
 def _number_format(kind: str, pattern: str) -> Cell:
@@ -551,9 +611,15 @@ def summary_requests(sheet_id: int, config: AppConfig) -> list[Request]:
     """Rewrites «Сводка» completely (it only holds formulas, so this is safe)."""
     sheets = config.google_sheets
     grid = summary_cells(config.masters, config.locale.currency)
-    grid[SUMMARY_PERIODS_HEADER_ROW] = _header_cells(SUMMARY_PERIODS_HEADER, sheets)
-    grid[SUMMARY_MASTERS_HEADER_ROW] = _header_cells(SUMMARY_MASTER_HEADER, sheets)
+    grid[SUMMARY_PERIODS_HEADER_ROW][: len(SUMMARY_PERIODS_HEADER)] = _header_cells(
+        SUMMARY_PERIODS_HEADER, sheets
+    )
+    grid[SUMMARY_MASTERS_HEADER_ROW][: len(SUMMARY_MASTER_HEADER)] = _header_cells(
+        SUMMARY_MASTER_HEADER, sheets
+    )
+    _place(grid, SUMMARY_DAILY_HEADER_ROW, DailyCol.DAY, _header_cells(SUMMARY_DAILY_HEADER, sheets))
     return [
+        _summary_grid_size(sheet_id),
         {"updateCells": {"range": {"sheetId": sheet_id}, "fields": STYLED_FIELDS}},  # clear
         {
             "updateCells": {
@@ -563,7 +629,93 @@ def summary_requests(sheet_id: int, config: AppConfig) -> list[Request]:
             }
         },
         *_column_widths(sheet_id, SUMMARY_WIDTHS),
+        daily_chart_request(sheet_id, len(config.masters), sheets),
     ]
+
+
+def _summary_grid_size(sheet_id: int) -> Request:
+    """An older «Сводка» had only 4 columns: the daily table needs more."""
+    return {
+        "updateSheetProperties": {
+            "properties": {
+                "sheetId": sheet_id,
+                "gridProperties": {"rowCount": SUMMARY_INITIAL_ROWS, "columnCount": SUMMARY_COLUMNS},
+            },
+            "fields": "gridProperties.rowCount,gridProperties.columnCount",
+        }
+    }
+
+
+def _daily_range(sheet_id: int, col: DailyCol) -> dict[str, Any]:
+    return {
+        "sourceRange": {
+            "sources": [
+                {
+                    "sheetId": sheet_id,
+                    "startRowIndex": SUMMARY_DAILY_FIRST_ROW,
+                    "endRowIndex": SUMMARY_DAILY_FIRST_ROW + DAILY_DAYS,
+                    "startColumnIndex": col,
+                    "endColumnIndex": col + 1,
+                }
+            ]
+        }
+    }
+
+
+def chart_anchor_row(master_count: int) -> int:
+    return SUMMARY_MASTERS_FIRST_ROW + master_count + SUMMARY_CHART_GAP_ROWS
+
+
+def daily_chart_request(sheet_id: int, master_count: int, sheets: GoogleSheetsConfig) -> Request:
+    """A column chart «Записи по дням» under the masters table, in the brand color."""
+    return {
+        "addChart": {
+            "chart": {
+                "spec": {
+                    "title": texts.SHEET_SUMMARY_CHART_TITLE,
+                    "basicChart": {
+                        "chartType": "COLUMN",
+                        "legendPosition": "NO_LEGEND",
+                        "headerCount": 0,
+                        "axis": [{"position": "BOTTOM_AXIS"}, {"position": "LEFT_AXIS"}],
+                        "domains": [{"domain": _daily_range(sheet_id, DailyCol.DAY)}],
+                        "series": [
+                            {
+                                "series": _daily_range(sheet_id, DailyCol.BOOKINGS),
+                                "targetAxis": "LEFT_AXIS",
+                                "colorStyle": {"rgbColor": rgb(sheets.colors.header)},
+                                "dataLabel": {"type": "DATA", "placement": "OUTSIDE_END"},
+                            }
+                        ],
+                    },
+                },
+                "position": {
+                    "overlayPosition": {
+                        "anchorCell": {
+                            "sheetId": sheet_id,
+                            "rowIndex": chart_anchor_row(master_count),
+                            "columnIndex": 0,
+                        },
+                        "widthPixels": CHART_WIDTH_PIXELS,
+                        "heightPixels": CHART_HEIGHT_PIXELS,
+                    }
+                },
+            }
+        }
+    }
+
+
+def own_chart_ids(charts: Sequence[dict[str, Any]]) -> list[int]:
+    """The bot's own «Записи по дням» charts on «Сводка» (found by title)."""
+    return [
+        int(chart["chartId"])
+        for chart in charts
+        if chart.get("spec", {}).get("title") == texts.SHEET_SUMMARY_CHART_TITLE and "chartId" in chart
+    ]
+
+
+def delete_chart_request(chart_id: int) -> Request:
+    return {"deleteEmbeddedObject": {"objectId": chart_id}}
 
 
 # --- the default empty sheet of a new spreadsheet ---

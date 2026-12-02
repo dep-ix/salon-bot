@@ -6,6 +6,8 @@ salon:
   city: "Москва"
   address: "Москва, ул. Примерная, д. 1 (адрес-заглушка)"
   phone: "+7 (495) 000-00-00"
+  # «🗺 Открыть на карте» on the contacts screen (Yandex Maps link of the salon).
+  map_url: "https://yandex.ru/maps/213/moscow/"
   # Opening hours. A missing day (or null) is a day off.
   opening_hours:
     mon: { start: "10:00", end: "20:00" }
@@ -34,6 +36,9 @@ reviews:
   url: "https://yandex.ru/maps/"
   button_text: "Оставить отзыв на Яндекс Картах"
   auto_attended_after_hours: 2  # no «Пришёл/Не пришёл» mark: a confirmed visit counts as done
+  request_after_hours: 2        # «Как всё прошло?» this long after the visit ends
+  request_window_hours: 24      # later than this (the bot was offline) the request is skipped
+  comment_max_length: 500       # characters kept from the client's comment
 
 reminders:
   first_hours_before: 24
@@ -43,8 +48,19 @@ reminders:
 admin:
   schedule_days_back: 7         # «Другой день» in the schedule also shows past days
 
+# Demo data for /demo_reset and scripts/seed_demo.py (only with DEMO_MODE=true).
+demo:
+  random_seed: 2026             # the same seed gives the same "pretty" data on every reset
+  past_days: 30                 # history for stats and ratings
+  future_occupancy_min: 0.5     # share of each master's working time booked ahead
+  future_occupancy_max: 0.6
+  past_occupancy: 0.65
+  rated_share: 0.7              # share of past visits with a rating
+  unmarked_yesterday: 3         # yesterday's visits left without «Пришёл / Не пришёл»
+
 assets:
-  banner: "assets/banner.png"
+  banner: "assets/banner.png"   # /start picture, made by scripts/make_banner.py
+  avatar: "assets/avatar.png"   # bot profile photo, upload it in @BotFather
 
 google_sheets:
   locale: "ru_RU"               # number and date display in the spreadsheet

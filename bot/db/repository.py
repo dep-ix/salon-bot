@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.db.models import (
     BLOCKING_STATUSES,
+    REVIEWABLE_STATUSES,
     ERROR_COLUMN_LENGTH,
     BlockedTime,
     Booking,
@@ -176,6 +177,7 @@ async def reminder_candidates(session: AsyncSession, now: datetime, until: datet
                 Booking.status.in_(BLOCKING_STATUSES),
                 Booking.starts_at > now,
                 Booking.starts_at <= until,
+                Booking.is_demo.is_not(True),  # generated clients have no Telegram chat
             )
             .order_by(Booking.starts_at)
         )
@@ -198,6 +200,45 @@ async def claim_reminder(
 async def release_reminder(session: AsyncSession, booking_id: int, column: ReminderColumn) -> None:
     """Clears the mark after a failed send, so the next check tries again."""
     await session.execute(update(Booking).where(Booking.id == booking_id).values({column.value: None}))
+
+
+# --- reviews (stage 4) ---
+
+
+async def review_candidates(
+    session: AsyncSession, ended_after: datetime, ended_before: datetime
+) -> list[Booking]:
+    """Real visits that ended in [ended_after, ended_before] and were not asked yet."""
+    return list(
+        await session.scalars(
+            select(Booking)
+            .where(
+                Booking.status.in_(REVIEWABLE_STATUSES),
+                Booking.ends_at >= ended_after,
+                Booking.ends_at <= ended_before,
+                Booking.review_requested_at.is_(None),
+                Booking.rating.is_(None),
+                Booking.is_demo.is_not(True),
+            )
+            .order_by(Booking.ends_at)
+        )
+    )
+
+
+async def claim_review_request(session: AsyncSession, booking_id: int, now: datetime) -> bool:
+    """Marks the review request as sent, only if nobody did it before (no duplicates)."""
+    result = await session.execute(
+        update(Booking)
+        .where(Booking.id == booking_id, Booking.review_requested_at.is_(None))
+        .values(review_requested_at=now)
+    )
+    return bool(result.rowcount)  # type: ignore[attr-defined]
+
+
+async def release_review_request(session: AsyncSession, booking_id: int) -> None:
+    await session.execute(
+        update(Booking).where(Booking.id == booking_id).values(review_requested_at=None)
+    )
 
 
 # --- closed time ---

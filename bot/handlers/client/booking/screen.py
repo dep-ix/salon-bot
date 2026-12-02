@@ -19,7 +19,7 @@ from bot.services.draft import Draft, Key, load_draft
 from bot.utils.contacts import normalize_name
 from bot.utils.screens import delete_quietly, edit_screen
 from bot.views import booking as views
-from bot.views.info import greeting_text
+from bot.views.info import menu_text
 
 
 class BookingFlow(StatesGroup):
@@ -106,8 +106,9 @@ class FlowScreen:
         await self.state.set_state(None)
         await self.state.set_data({k: data[k] for k in (Key.NAME, Key.PHONE) if data.get(k)})
 
-    async def cancel(self) -> None:
-        await self.finish(greeting_text(self.config, self.user.first_name), main_menu_keyboard())
+    async def cancel(self, *, demo: bool) -> None:
+        """Back to the main menu (`demo`: the menu has the demo button)."""
+        await self.finish(menu_text(), main_menu_keyboard(demo=demo))
 
     # --- rendering ---
 

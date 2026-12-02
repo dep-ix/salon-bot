@@ -35,6 +35,10 @@ class BookingSheet(Protocol):
 
     def upsert(self, rows: Sequence[SheetRow]) -> None: ...
 
+    def replace_all(self, rows: Sequence[SheetRow]) -> None:
+        """Clears all booking rows and writes `rows` (demo reset)."""
+        ...
+
 
 def _default_explainer(exc: BaseException) -> str:
     return f"{type(exc).__name__}: {exc}"
@@ -56,6 +60,7 @@ class SheetSync:
         self._prepared = False
         self._failing = False
         self._in_flight: list[int] = []  # booking ids being sent right now
+        self._lock = asyncio.Lock()  # a rebuild never runs at the same time as a sync
         self.last_error: str | None = None  # short, secret-free reason of the last failure
 
     def wake(self) -> None:
@@ -73,6 +78,28 @@ class SheetSync:
 
     async def sync_once(self) -> bool:
         """Sends everything queued. False if Google failed (the queue is kept for a retry)."""
+        async with self._lock:
+            return await self._sync_locked()
+
+    async def rebuild(self) -> bool:
+        """Rewrites «Записи» from the database (after /demo_reset). False if Google failed."""
+        async with self._lock:
+            try:
+                self._prepared = False
+                await self._prepare_if_needed()
+                async with self._sessions() as session:
+                    bookings = await repo.all_bookings(session)
+                rows = [booking_row(booking, self._config) for booking in bookings]
+                await asyncio.to_thread(self._sheet.replace_all, rows)
+            except Exception as exc:  # the database is already reset; report and go on
+                self._prepared = False
+                self.last_error = self._explain(exc)
+                logger.error("Google Sheets rebuild failed (%s)", self.last_error, exc_info=exc)
+                return False
+            logger.info("Google Sheets: rebuilt with %s rows", len(rows))
+            return await self._sync_locked()  # changes made while the rows were written
+
+    async def _sync_locked(self) -> bool:
         try:
             await self._prepare_if_needed()
             await self._send_pending()

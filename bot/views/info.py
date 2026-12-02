@@ -10,8 +10,18 @@ from bot.utils.formatting import format_duration, format_opening_hours, format_p
 
 
 def greeting_text(config: AppConfig, first_name: str | None) -> str:
+    """The /start greeting: the banner caption (short, far below the 1024 limit)."""
     name = escape(first_name) if first_name else texts.GREETING_NAME_FALLBACK
     return texts.GREETING.format(name=name, salon=escape(config.salon.name))
+
+
+def start_text_without_banner(config: AppConfig, first_name: str | None) -> str:
+    return f"{greeting_text(config, first_name)}\n\n{texts.MAIN_MENU_PROMPT}"
+
+
+def menu_text() -> str:
+    """The main menu message: every flow edits it (a text message, up to 4096 characters)."""
+    return texts.MAIN_MENU
 
 
 def services_text(config: AppConfig) -> str:

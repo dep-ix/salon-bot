@@ -17,6 +17,7 @@ from bot.keyboards.admin import AdminCallback, PanelAction
 from bot.services.admin import AdminService
 from bot.utils.screens import show_screen
 from bot.views import admin as views
+from bot.views.stats import stats_text
 
 router = Router(name="admin_panel")
 router.message.filter(F.chat.type == ChatType.PRIVATE, IsAdmin())
@@ -44,6 +45,19 @@ async def show_panel(callback: CallbackQuery) -> None:
 @router.callback_query(AdminCallback.filter(F.action == PanelAction.SCHEDULE))
 async def show_schedule_menu(callback: CallbackQuery, admin_service: AdminService) -> None:
     await show_screen(callback, views.schedule_text(), kb.schedule_keyboard(admin_service.today()))
+    await callback.answer()
+
+
+@router.callback_query(AdminCallback.filter(F.action == PanelAction.STATS))
+async def show_stats(
+    callback: CallbackQuery,
+    callback_data: AdminCallback,
+    config: AppConfig,
+    admin_service: AdminService,
+) -> None:
+    stats = await admin_service.stats(callback_data.item)
+    days = (stats.dates.last - stats.dates.first).days + 1
+    await show_screen(callback, stats_text(stats, config), kb.stats_keyboard(days))
     await callback.answer()
 
 
@@ -118,6 +132,6 @@ async def no_access_button(callback: CallbackQuery) -> None:
     await callback.answer(texts.ADMIN_NO_ACCESS, show_alert=True)
 
 
-@no_access_router.message(Command("admin", "demo_remind"), F.chat.type == ChatType.PRIVATE)
+@no_access_router.message(Command("admin", "demo_remind", "demo_review", "demo_reset"), F.chat.type == ChatType.PRIVATE)
 async def no_access_command(message: Message) -> None:
     await message.answer(texts.COMMAND_ADMIN_ONLY)

@@ -29,8 +29,17 @@ def format_time(value: time) -> str:
 def format_date_long(value: date) -> str:
     """«понедельник, 15 декабря»."""
     weekday = texts.WEEKDAYS_FULL[value.weekday()]
-    month = texts.MONTHS_GENITIVE[value.month - 1]
-    return f"{weekday}, {value.day} {month}"
+    return f"{weekday}, {format_date_day_month(value)}"
+
+
+def format_date_day_month(value: date) -> str:
+    """«2 декабря»."""
+    return f"{value.day} {texts.MONTHS_GENITIVE[value.month - 1]}"
+
+
+def format_decimal(value: float) -> str:
+    """4.75 -> «4,8» (one digit after the Russian decimal comma)."""
+    return f"{value:.1f}".replace(".", ",")
 
 
 def format_date_short(value: date) -> str:

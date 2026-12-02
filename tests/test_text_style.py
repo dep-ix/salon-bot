@@ -18,13 +18,20 @@ from bot.bot_profile import build_commands, build_description, build_short_descr
 from bot.config import PROJECT_ROOT, AppConfig, Settings
 from bot.db.models import BlockedTime, Booking, BookingStatus, Client
 from bot.services.admin import DaySchedule
+from bot.services import seed
 from bot.services.booking import Moved
+from bot.services.demo import mask_for_viewer
+from bot.services.seed import generate
+from bot.services.stats import compute_stats
+from bot.services.summary import Period
 from bot.services.sheets import layout
 from bot.utils.formatting import format_opening_hours, plural
 from bot.views import admin as admin_views
 from bot.views import booking as booking_views
 from bot.views import info
 from bot.views import manage as manage_views
+from bot.views import reviews as review_views
+from bot.views.stats import stats_text
 
 BANNED_CHARACTERS = {
     "—": "em dash",
@@ -117,8 +124,41 @@ def rendered_samples(config: AppConfig, settings: Settings) -> list[tuple[str, s
         *(("sheet status", title) for title in texts.SHEET_STATUSES.values()),
         *_summary_strings(config),
         *_stage3_samples(config, booking),
+        *_stage4_samples(config, booking),
     ]
     return samples
+
+
+def _stage4_samples(config: AppConfig, booking: Booking) -> Iterator[tuple[str, str]]:
+    """Menu, reviews, low rating alert, stats, demo view and demo commands."""
+    yield ("start without banner", info.start_text_without_banner(config, "Мария"))
+    yield ("menu", info.menu_text())
+    yield ("review request", review_views.review_request_text(booking, config))
+    for rating in range(1, 6):
+        yield ("rated", review_views.rated_text(rating))
+        yield ("comment thanks", review_views.comment_thanks_text(rating))
+        yield ("skipped", review_views.skipped_text(rating, config))
+    rated = sample_booking(rating=2, review_comment="Пришлось ждать мастера почти 20 минут.")
+    for state in review_views.CommentState:
+        alert = review_views.low_rating_alert_text(rated, config, state)
+        yield ("low rating alert", alert)
+        yield ("demo alert copy", review_views.demo_copy_text(texts.DEMO_ALERT_HEADER, alert))
+    card = booking_views.admin_card_text(booking, config)
+    yield ("demo card", review_views.demo_copy_text(texts.DEMO_CARD_HEADER, card, texts.DEMO_CARD_HINT))
+    today = STARTS_AT.date()
+    seeded = generate(config, STARTS_AT)
+    for period in (Period.LAST_7_DAYS, Period.LAST_30_DAYS):
+        stats = compute_stats(seeded.bookings, seeded.blocks, config, period, today, STARTS_AT)
+        yield ("stats", stats_text(stats, config))
+    yield ("stats empty", stats_text(compute_stats([], [], config, Period.LAST_7_DAYS, today, STARTS_AT), config))
+    hidden = DaySchedule(today, mask_for_viewer([booking], viewer_id=1), [])
+    yield ("demo day", admin_views.day_schedule_text(hidden, config, set(), has_marks=False))
+    yield ("demo reset ask", texts.DEMO_RESET_ASK.format(past=30, ahead=14))
+    for sheet in (texts.DEMO_RESET_SHEET_OK, texts.DEMO_RESET_SHEET_FAILED, texts.DEMO_RESET_SHEET_OFF):
+        yield ("demo reset done", texts.DEMO_RESET_DONE.format(bookings=436, clients=135, sheet=sheet))
+    yield ("sheet comment", layout.booking_row(rated, config).cells[layout.Col.COMMENT]["userEnteredValue"]["stringValue"])
+    for comment in seed.LOW_RATING_COMMENTS:
+        yield ("seed comment", comment)
 
 
 def _stage3_samples(config: AppConfig, booking: Booking) -> Iterator[tuple[str, str]]:
