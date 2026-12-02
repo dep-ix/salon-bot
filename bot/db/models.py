@@ -46,6 +46,17 @@ class BookingStatus(StrEnum):
 # Statuses that occupy the master's time.
 BLOCKING_STATUSES: tuple[BookingStatus, ...] = (BookingStatus.NEW, BookingStatus.CONFIRMED)
 
+# Statuses whose visit outcome the admin can mark once the visit has started.
+OUTCOME_STATUSES: tuple[BookingStatus, ...] = (
+    BookingStatus.NEW,
+    BookingStatus.CONFIRMED,
+    BookingStatus.ATTENDED,
+    BookingStatus.NO_SHOW,
+)
+
+# `status_changed_by` when the client changed the booking themselves.
+CHANGED_BY_CLIENT = "client"
+
 # Statuses counted in «Сводка» and in the stats.
 COUNTED_STATUSES: tuple[BookingStatus, ...] = (
     BookingStatus.NEW,
@@ -102,12 +113,23 @@ class Booking(Base):
     admin_message_id: Mapped[int | None] = mapped_column(BigInteger)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    # Stage 3. New columns must be nullable: init_db() adds them to an existing database.
+    rescheduled_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    previous_starts_at: Mapped[datetime | None] = mapped_column(UTCDateTime)  # before the move
+    reminder_first_sent_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    reminder_second_sent_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    client_confirmed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)  # «✅ Приду»
+
+    @property
+    def made_at(self) -> datetime:
+        """When the current visit time was chosen (creation or the last move)."""
+        return self.rescheduled_at or self.created_at
 
     client: Mapped[Client] = relationship(lazy="joined")
 
 
 class BlockedTime(Base):
-    """Time when a master does not take clients (sick day, break). Managed in stage 3."""
+    """Time when a master does not take clients (sick day, break)."""
 
     __tablename__ = "blocked_times"
     __table_args__ = (Index("ix_blocked_master_time", "master_id", "starts_at"),)

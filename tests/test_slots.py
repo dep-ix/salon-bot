@@ -21,7 +21,8 @@ TZ = ZoneInfo("Europe/Moscow")
 DAY = date(2026, 12, 8)  # Tuesday
 DAY_BEFORE = datetime(2026, 12, 7, 12, 0, tzinfo=TZ)
 RULES = BookingRules(
-    slot_step_minutes=30, min_lead_time_minutes=60, horizon_days=14, alternatives_count=3
+    slot_step_minutes=30, min_lead_time_minutes=60, horizon_days=14, alternatives_count=3,
+    cancel_deadline_hours=2,
 )
 HOUR = timedelta(hours=1)
 

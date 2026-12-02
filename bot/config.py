@@ -124,10 +124,16 @@ class BookingRules(_Strict):
     min_lead_time_minutes: int = Field(ge=0)
     horizon_days: int = Field(gt=0)
     alternatives_count: int = Field(gt=0)
+    # Closer than this to the visit, the client cannot move or cancel in the bot.
+    cancel_deadline_hours: int = Field(ge=0)
 
     @property
     def slot_step(self) -> timedelta:
         return timedelta(minutes=self.slot_step_minutes)
+
+    @property
+    def cancel_deadline(self) -> timedelta:
+        return timedelta(hours=self.cancel_deadline_hours)
 
     @property
     def min_lead_time(self) -> timedelta:
@@ -145,6 +151,38 @@ class DatabaseConfig(_Strict):
 class Reviews(_Strict):
     url: HttpUrl
     button_text: str = Field(min_length=1)
+    # A confirmed booking with no outcome mark counts as attended this long after it ends.
+    auto_attended_after_hours: int = Field(ge=0)
+
+    @property
+    def auto_attended_after(self) -> timedelta:
+        return timedelta(hours=self.auto_attended_after_hours)
+
+
+class Reminders(_Strict):
+    """Two reminders before the visit."""
+
+    first_hours_before: int = Field(gt=0)
+    second_hours_before: int = Field(gt=0)
+    check_interval_seconds: int = Field(gt=0)
+
+    @model_validator(mode="after")
+    def _check_order(self) -> Self:
+        if self.first_hours_before <= self.second_hours_before:
+            raise ValueError("first_hours_before must be greater than second_hours_before")
+        return self
+
+    @property
+    def first_before(self) -> timedelta:
+        return timedelta(hours=self.first_hours_before)
+
+    @property
+    def second_before(self) -> timedelta:
+        return timedelta(hours=self.second_hours_before)
+
+
+class AdminPanel(_Strict):
+    schedule_days_back: int = Field(ge=0)  # «📅 Другой день» also shows past days
 
 
 class Assets(_Strict):
@@ -224,6 +262,8 @@ class AppConfig(_Strict):
     booking: BookingRules
     database: DatabaseConfig
     reviews: Reviews
+    reminders: Reminders
+    admin: AdminPanel
     assets: Assets
     logging: LoggingConfig
     google_sheets: GoogleSheetsConfig

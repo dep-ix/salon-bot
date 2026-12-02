@@ -16,11 +16,15 @@ import pytest
 from bot import texts
 from bot.bot_profile import build_commands, build_description, build_short_description
 from bot.config import PROJECT_ROOT, AppConfig, Settings
-from bot.db.models import Booking, BookingStatus, Client
+from bot.db.models import BlockedTime, Booking, BookingStatus, Client
+from bot.services.admin import DaySchedule
+from bot.services.booking import Moved
 from bot.services.sheets import layout
-from bot.utils.formatting import format_opening_hours
+from bot.utils.formatting import format_opening_hours, plural
+from bot.views import admin as admin_views
 from bot.views import booking as booking_views
 from bot.views import info
+from bot.views import manage as manage_views
 
 BANNED_CHARACTERS = {
     "—": "em dash",
@@ -112,8 +116,83 @@ def rendered_samples(config: AppConfig, settings: Settings) -> list[tuple[str, s
         *(("sheet column", title) for title in texts.SHEET_COLUMNS),
         *(("sheet status", title) for title in texts.SHEET_STATUSES.values()),
         *_summary_strings(config),
+        *_stage3_samples(config, booking),
     ]
     return samples
+
+
+def _stage3_samples(config: AppConfig, booking: Booking) -> Iterator[tuple[str, str]]:
+    """«Мои записи», reminders, admin notes, schedule, outcome, closing time."""
+    moved_booking = sample_booking(
+        starts_at=STARTS_AT + timedelta(days=1),
+        ends_at=STARTS_AT + timedelta(days=1, minutes=90),
+        previous_starts_at=STARTS_AT,
+        client_confirmed_at=STARTS_AT - timedelta(hours=3),
+    )
+    moved = Moved(moved_booking, STARTS_AT, STARTS_AT + timedelta(minutes=90), None, 1)
+    today = STARTS_AT.date()
+    yield ("my list", manage_views.my_list_text([booking]))
+    yield ("my list empty", manage_views.my_list_text([]))
+    for can_change in (True, False):
+        yield (f"my card {can_change}", manage_views.my_card_text(booking, config, can_change=can_change))
+    yield ("move dates", manage_views.move_dates_text(booking, config))
+    for has_times in (True, False):
+        yield ("move times", manage_views.move_times_text(booking, config, today, has_times=has_times))
+    yield ("move confirm", manage_views.move_confirm_text(booking, config, moved_booking.starts_at))
+    yield ("moved", manage_views.moved_text(moved, config))
+    yield ("cancel confirm", manage_views.cancel_confirm_text(booking, config))
+    yield ("cancelled", manage_views.cancelled_text(booking, config))
+    for days_before in (0, 1, 3):
+        for call_us in (True, False):
+            reminder = manage_views.reminder_text(
+                booking, config, today=today - timedelta(days=days_before), call_us=call_us
+            )
+            yield ("reminder", reminder)
+            yield ("reminder answered", manage_views.reminder_answered_text(reminder))
+    yield ("moved admin card", booking_views.admin_card_text(moved_booking, config))
+    for line in (texts.ADMIN_MOVED_LINE, texts.ADMIN_CANCELLED_LINE):
+        yield ("closed admin card", booking_views.admin_card_with_line(booking, config, line))
+    yield (
+        "salon cancelled card",
+        booking_views.admin_card_with_line(
+            booking,
+            config,
+            booking_views.admin_time_line(texts.ADMIN_SALON_CANCELLED_LINE, "Дина", STARTS_AT, config),
+        ),
+    )
+    for title in (texts.ADMIN_CLIENT_CANCELLED, texts.ADMIN_WILL_COME):
+        yield ("admin note", booking_views.admin_note_text(title, booking, config))
+    yield ("client salon cancelled", booking_views.client_salon_cancelled_text(booking, config))
+    yield from _admin_samples(config, booking, moved_booking)
+
+
+def _admin_samples(
+    config: AppConfig, booking: Booking, confirmed: Booking
+) -> Iterator[tuple[str, str]]:
+    master = config.masters[0]
+    day = STARTS_AT.date()
+    block = BlockedTime(id=3, master_id="dina", starts_at=STARTS_AT, ends_at=STARTS_AT + timedelta(hours=2))
+    schedule = DaySchedule(day, [booking, confirmed], [block])
+    yield ("panel", admin_views.panel_text())
+    yield ("schedule", admin_views.schedule_text())
+    for has_marks in (True, False):
+        yield ("day", admin_views.day_schedule_text(schedule, config, set(), has_marks=has_marks))
+    yield ("day whole", admin_views.day_schedule_text(schedule, config, {block.id}, has_marks=False))
+    for status in (BookingStatus.NEW, BookingStatus.ATTENDED, BookingStatus.NO_SHOW):
+        yield ("outcome", admin_views.outcome_text(sample_booking(status=status), config))
+    for whole_day in (True, False):
+        yield ("block period", admin_views.block_period_text(block, config, whole_day=whole_day))
+    yield ("block menu", admin_views.block_menu_text(["Дина: пт 05.12, весь день"]))
+    yield ("block menu empty", admin_views.block_menu_text([]))
+    yield ("block days", admin_views.block_days_text(master))
+    yield ("block kind", admin_views.block_kind_text(master, day))
+    yield ("block start", admin_views.block_times_text(master, day, None))
+    yield ("block end", admin_views.block_times_text(master, day, STARTS_AT.time()))
+    period = admin_views.period_label(None, None)
+    for bookings in ([], [booking]):
+        yield ("block confirm", admin_views.block_confirm_text(master, day, period, bookings, config))
+        yield ("block saved", admin_views.block_saved_text(master, day, period, bookings, config))
+    yield ("block cancelled", admin_views.block_cancelled_text(2))
 
 
 def _summary_strings(config: AppConfig) -> Iterator[tuple[str, str]]:
@@ -170,6 +249,13 @@ def test_the_check_catches_banned_characters() -> None:
     assert _problems("x", "Отлично! Записали")
     assert not _problems("x", texts.BTN_BACK)
     assert not _problems("x", "Запись перенесена с 14:00 на 16:00")
+
+
+def test_plural() -> None:
+    forms = ("запись", "записи", "записей")
+    assert [plural(n, forms) for n in (1, 2, 5, 11, 21, 22, 25, 111)] == [
+        "запись", "записи", "записей", "записей", "запись", "записи", "записей", "записей",
+    ]
 
 
 def test_readme_path_is_project_root() -> None:

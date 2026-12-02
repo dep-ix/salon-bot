@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import date, datetime
 from html import escape
 
@@ -163,40 +164,94 @@ def slot_taken_text(draft: Draft, config: AppConfig, *, has_alternatives: bool) 
     return "\n\n".join([texts.BOOKING_TITLE, message])
 
 
-def admin_card_text(booking: Booking, config: AppConfig) -> str:
+@dataclass(frozen=True, slots=True)
+class CardTimes:
+    """The visit time shown on an admin card (an old card keeps the old time)."""
+
+    starts_at: datetime
+    ends_at: datetime
+    previous_starts_at: datetime | None
+
+
+def card_times(booking: Booking) -> CardTimes:
+    return CardTimes(booking.starts_at, booking.ends_at, booking.previous_starts_at)
+
+
+def admin_card_text(booking: Booking, config: AppConfig, times: CardTimes | None = None) -> str:
+    """A new booking card, or a moved booking card with the old and the new time."""
+    times = times or card_times(booking)
+    start = _local(times.starts_at, config)
+    end = _local(times.ends_at, config)
+    values = {
+        "id": booking.id,
+        "client": escape(booking.client_name),
+        "phone": format_phone(booking.client_phone),
+        "service": escape(booking.service_name),
+        "master": escape(booking.master_name),
+        "date": format_date_long(start.date()),
+        "start": format_time(start.time()),
+        "end": format_time(end.time()),
+        "price": _booking_price(booking, config),
+    }
+    if times.previous_starts_at is None:
+        return texts.ADMIN_NEW_BOOKING.format(**values)
+    previous = _local(times.previous_starts_at, config)
+    return texts.ADMIN_MOVED_BOOKING.format(
+        **values,
+        old_date=format_date_long(previous.date()),
+        old_time=format_time(previous.time()),
+    )
+
+
+def admin_card_with_line(
+    booking: Booking, config: AppConfig, line: str, times: CardTimes | None = None
+) -> str:
+    return f"{admin_card_text(booking, config, times)}\n\n{line}"
+
+
+def admin_note_text(title: str, booking: Booking, config: AppConfig) -> str:
+    """A short note to the admin group: cancellation, «Приду»."""
     start = _local(booking.starts_at, config)
-    end = _local(booking.ends_at, config)
-    return texts.ADMIN_NEW_BOOKING.format(
-        id=booking.id,
+    body = texts.ADMIN_NOTE_BODY.format(
         client=escape(booking.client_name),
         phone=format_phone(booking.client_phone),
         service=escape(booking.service_name),
         master=escape(booking.master_name),
         date=format_date_long(start.date()),
-        start=format_time(start.time()),
-        end=format_time(end.time()),
-        price=_booking_price(booking, config),
+        time=format_time(start.time()),
     )
+    return f"{title.format(id=booking.id)}\n\n{body}"
+
+
+def admin_time_line(template: str, admin_name: str, moment: datetime, config: AppConfig) -> str:
+    """«❌ Отменено салоном (Дина, 12:41)»."""
+    return template.format(admin=escape(admin_name), time=format_time(_local(moment, config).time()))
 
 
 def admin_decided_text(
     booking: Booking, config: AppConfig, *, confirmed: bool, admin_name: str, decided_at: datetime
 ) -> str:
     template = texts.ADMIN_CONFIRMED_LINE if confirmed else texts.ADMIN_REJECTED_LINE
-    line = template.format(
-        admin=escape(admin_name), time=format_time(_local(decided_at, config).time())
-    )
-    return f"{admin_card_text(booking, config)}\n\n{line}"
+    line = admin_time_line(template, admin_name, decided_at, config)
+    return admin_card_with_line(booking, config, line)
 
 
-def client_decision_text(booking: Booking, config: AppConfig, *, confirmed: bool) -> str:
+def client_summary(booking: Booking, config: AppConfig) -> str:
     start = _local(booking.starts_at, config)
-    summary = texts.CLIENT_BOOKING_SUMMARY.format(
+    return texts.CLIENT_BOOKING_SUMMARY.format(
         service=escape(booking.service_name),
         master=escape(booking.master_name),
         date=format_date_long(start.date()),
         time=format_time(start.time()),
     )
+
+
+def client_salon_cancelled_text(booking: Booking, config: AppConfig) -> str:
+    return texts.CLIENT_SALON_CANCELLED.format(summary=client_summary(booking, config))
+
+
+def client_decision_text(booking: Booking, config: AppConfig, *, confirmed: bool) -> str:
+    summary = client_summary(booking, config)
     if confirmed:
         return texts.CLIENT_CONFIRMED.format(summary=summary, address=escape(config.salon.address))
     return texts.CLIENT_REJECTED.format(summary=summary)

@@ -25,6 +25,7 @@ booking:
   min_lead_time_minutes: 60
   horizon_days: 14
   alternatives_count: 3     # free slots offered when the chosen one was just taken
+  cancel_deadline_hours: 2  # closer to the visit, the client calls the salon instead
 
 database:
   path: "salon.db"
@@ -32,6 +33,15 @@ database:
 reviews:
   url: "https://yandex.ru/maps/"
   button_text: "Оставить отзыв на Яндекс Картах"
+  auto_attended_after_hours: 2  # no «Пришёл/Не пришёл» mark: a confirmed visit counts as done
+
+reminders:
+  first_hours_before: 24
+  second_hours_before: 2
+  check_interval_seconds: 30    # how often the bot looks for due reminders
+
+admin:
+  schedule_days_back: 7         # «Другой день» in the schedule also shows past days
 
 assets:
   banner: "assets/banner.png"

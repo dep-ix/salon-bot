@@ -19,7 +19,9 @@ from bot.db.engine import create_engine, create_session_factory, init_db
 from bot.handlers import build_root_router
 from bot.handlers.errors import on_error
 from bot.logging_setup import setup_logging
+from bot.services.admin import AdminService
 from bot.services.booking import BookingService
+from bot.services.reminders import ReminderWorker
 from bot.services.sheets.sync import build_sheet_sync
 
 logger = logging.getLogger("bot")
@@ -35,6 +37,7 @@ def build_dispatcher(
         config=config,
         settings=settings,
         booking_service=booking_service,
+        admin_service=AdminService(booking_service),
     )
     dispatcher.errors.register(on_error)
     dispatcher.include_router(build_root_router())
@@ -65,12 +68,15 @@ async def run() -> None:
     )
     dispatcher = build_dispatcher(config, settings, booking_service)
     sync_task = asyncio.create_task(sheet_sync.run()) if sheet_sync else None
+    reminders = ReminderWorker(bot, config, sessions)
     try:
         me = await bot.get_me()
         logger.info("Starting @%s (salon: %s)", me.username, config.salon.name)
         await setup_bot_profile(bot, config, settings)
+        reminders.start()  # reads due reminders from the database, so restarts are safe
         await dispatcher.start_polling(bot)
     finally:
+        reminders.stop()
         if sync_task is not None:
             sync_task.cancel()
             with suppress(asyncio.CancelledError):

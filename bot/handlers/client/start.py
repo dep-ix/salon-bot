@@ -1,4 +1,4 @@
-"""/start, /help, /my and the fallback for unknown messages (private chats)."""
+"""/start, /help and the fallback for unknown messages (private chats). /my is in my_bookings."""
 
 from __future__ import annotations
 
@@ -39,11 +39,6 @@ async def cmd_start(message: Message, bot: Bot, state: FSMContext, config: AppCo
 @router.message(Command("help"))
 async def cmd_help(message: Message) -> None:
     await message.answer(texts.HELP)
-
-
-@router.message(Command("my"))
-async def cmd_my(message: Message) -> None:
-    await message.answer(texts.MY_BOOKINGS_COMING_SOON)
 
 
 @fallback_router.message()

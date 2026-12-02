@@ -1,4 +1,4 @@
-"""Booking logic on top of the database: availability, creating bookings, admin decisions."""
+"""Booking logic on top of the database: availability, creating, moving and cancelling bookings."""
 
 from __future__ import annotations
 
@@ -6,14 +6,14 @@ import asyncio
 import logging
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from enum import StrEnum
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from bot.config import AppConfig, Master, Service
 from bot.db import repository as repo
-from bot.db.models import Booking, BookingStatus
+from bot.db.models import BLOCKING_STATUSES, CHANGED_BY_CLIENT, Booking, BookingStatus
 from bot.services.slots import (
     Interval,
     day_interval,
@@ -36,6 +36,14 @@ class SlotTakenError(Exception):
 
 class UnknownChoiceError(ValueError):
     """A service or master id that is not in config.yaml (e.g. after a config edit)."""
+
+
+class BookingNotFoundError(Exception):
+    """No such active booking of this client (wrong id, someone else's, or already over)."""
+
+
+class TooLateToChangeError(Exception):
+    """The visit is closer than `cancel_deadline_hours`."""
 
 
 class DayStatus(StrEnum):
@@ -66,6 +74,15 @@ class Contact:
     phone: str
 
 
+@dataclass(frozen=True, slots=True)
+class Moved:
+    booking: Booking  # already at the new time
+    old_starts_at: datetime
+    old_ends_at: datetime
+    old_previous_starts_at: datetime | None
+    old_admin_message_id: int | None
+
+
 class BookingService:
     def __init__(
         self,
@@ -81,10 +98,22 @@ class BookingService:
         # Called after a booking change is committed (wakes the Google Sheets sync).
         self._on_change = on_change or (lambda: None)
         # One process => one lock is enough to make "check slot + insert" atomic.
-        self._lock = asyncio.Lock()
+        self.lock = asyncio.Lock()
+
+    @property
+    def config(self) -> AppConfig:
+        return self._config
+
+    @property
+    def sessions(self) -> async_sessionmaker[AsyncSession]:
+        return self._sessions
 
     def now(self) -> datetime:
         return self._clock().astimezone(self._tz)
+
+    def changed(self) -> None:
+        """Call after committing a booking change (wakes the Google Sheets sync)."""
+        self._on_change()
 
     def today(self) -> date:
         return self.now().date()
@@ -95,7 +124,7 @@ class BookingService:
         service, masters = self._resolve(service_id, master_id)
         days = horizon_days(self.today(), self._config.booking.horizon_days)
         async with self._sessions() as session:
-            free = await self._free_by_day(session, service, masters, days)
+            free = await self._free_by_day(session, service.duration, masters, days)
         return [DayAvailability(day, self._day_status(day, masters, free[day])) for day in days]
 
     async def times(self, service_id: str, master_id: str | None, day: date) -> list[datetime]:
@@ -103,7 +132,7 @@ class BookingService:
         if day not in horizon_days(self.today(), self._config.booking.horizon_days):
             return []
         async with self._sessions() as session:
-            free = await self._free_by_day(session, service, masters, [day])
+            free = await self._free_by_day(session, service.duration, masters, [day])
         return list(free[day])
 
     async def nearest(
@@ -112,7 +141,7 @@ class BookingService:
         service, masters = self._resolve(service_id, master_id)
         days = horizon_days(self.today(), self._config.booking.horizon_days)
         async with self._sessions() as session:
-            free = await self._free_by_day(session, service, masters, days)
+            free = await self._free_by_day(session, service.duration, masters, days)
         all_starts = [start for by_start in free.values() for start in by_start]
         return nearest_starts(all_starts, target, self._config.booking.alternatives_count)
 
@@ -129,8 +158,8 @@ class BookingService:
         """Re-checks the slot and inserts the booking atomically. Raises SlotTakenError."""
         service, masters = self._resolve(request.service_id, request.master_id)
         day = request.starts_at.astimezone(self._tz).date()
-        async with self._lock, self._sessions() as session, session.begin():
-            free = await self._free_by_day(session, service, masters, [day])
+        async with self.lock, self._sessions() as session, session.begin():
+            free = await self._free_by_day(session, service.duration, masters, [day])
             candidates = free[day].get(request.starts_at.astimezone(self._tz), [])
             if not candidates:
                 raise SlotTakenError
@@ -191,6 +220,135 @@ class BookingService:
         async with self._sessions() as session, session.begin():
             await repo.set_admin_message_id(session, booking_id, message_id)
 
+    # --- «Мои записи» ---
+
+    async def upcoming_for(self, telegram_id: int) -> list[Booking]:
+        async with self._sessions() as session:
+            return await repo.upcoming_client_bookings(session, telegram_id, self.now())
+
+    async def client_booking(self, booking_id: int, telegram_id: int) -> Booking:
+        """An upcoming active booking of this client. Raises BookingNotFoundError."""
+        async with self._sessions() as session:
+            booking = await repo.get_booking(session, booking_id)
+        self._check_owner(booking, telegram_id)
+        assert booking is not None
+        return booking
+
+    def can_change(self, booking: Booking) -> bool:
+        """The client may move or cancel only until `cancel_deadline_hours` before the visit."""
+        return booking.starts_at - self.now() >= self._config.booking.cancel_deadline
+
+    async def move_days(self, booking: Booking) -> list[DayAvailability]:
+        """Dates for moving the booking: the same master and service duration."""
+        master = self._booking_master(booking)
+        days = horizon_days(self.today(), self._config.booking.horizon_days)
+        async with self._sessions() as session:
+            free = await self._move_options(session, booking, master, days)
+        return [DayAvailability(day, self._day_status(day, [master], free[day])) for day in days]
+
+    async def move_times(self, booking: Booking, day: date) -> list[datetime]:
+        """Free start times on `day`, without the booking's current time."""
+        master = self._booking_master(booking)
+        if day not in horizon_days(self.today(), self._config.booking.horizon_days):
+            return []
+        async with self._sessions() as session:
+            free = await self._move_options(session, booking, master, [day])
+        return list(free[day])
+
+    async def reschedule(self, booking_id: int, telegram_id: int, new_start: datetime) -> Moved:
+        """Moves the booking (same №, master and service) and sends it back to «Новая».
+
+        Raises BookingNotFoundError, TooLateToChangeError or SlotTakenError.
+        """
+        day = new_start.astimezone(self._tz).date()
+        async with self.lock, self._sessions() as session, session.begin():
+            booking = await repo.get_booking(session, booking_id)
+            self._check_owner(booking, telegram_id)
+            assert booking is not None
+            if not self.can_change(booking):
+                raise TooLateToChangeError
+            master = self._booking_master(booking)
+            free = await self._move_options(session, booking, master, [day])
+            if master.id not in free[day].get(new_start.astimezone(self._tz), []):
+                raise SlotTakenError
+            moved = Moved(
+                booking,
+                booking.starts_at,
+                booking.ends_at,
+                booking.previous_starts_at,
+                booking.admin_message_id,
+            )
+            now = self.now()
+            duration = booking.ends_at - booking.starts_at
+            booking.previous_starts_at = booking.starts_at
+            booking.starts_at, booking.ends_at = new_start, new_start + duration
+            booking.status = BookingStatus.NEW
+            booking.status_changed_by = CHANGED_BY_CLIENT
+            booking.rescheduled_at = booking.updated_at = now
+            booking.reminder_first_sent_at = booking.reminder_second_sent_at = None
+            booking.client_confirmed_at = None
+            booking.admin_message_id = None  # a new admin card is sent
+            await repo.enqueue_sheet_sync(session, booking.id, now)
+        logger.info("Booking #%s moved by the client", booking_id)
+        self._on_change()
+        return moved
+
+    async def cancel_by_client(self, booking_id: int, telegram_id: int) -> Booking:
+        """Raises BookingNotFoundError or TooLateToChangeError."""
+        async with self.lock, self._sessions() as session, session.begin():
+            booking = await repo.get_booking(session, booking_id)
+            self._check_owner(booking, telegram_id)
+            assert booking is not None
+            if not self.can_change(booking):
+                raise TooLateToChangeError
+            now = self.now()
+            booking.status = BookingStatus.CANCELLED
+            booking.status_changed_by = CHANGED_BY_CLIENT
+            booking.updated_at = now
+            await repo.enqueue_sheet_sync(session, booking.id, now)
+        logger.info("Booking #%s cancelled by the client", booking_id)
+        self._on_change()
+        return booking
+
+    async def confirm_visit(self, booking_id: int, telegram_id: int) -> tuple[Booking, bool]:
+        """«✅ Приду» from a reminder. True if this is the first tap.
+
+        Raises BookingNotFoundError. The status and the sheet do not change.
+        """
+        async with self._sessions() as session, session.begin():
+            booking = await repo.get_booking(session, booking_id)
+            self._check_owner(booking, telegram_id)
+            assert booking is not None
+            first_tap = booking.client_confirmed_at is None
+            if first_tap:
+                booking.client_confirmed_at = self.now()
+        return booking, first_tap
+
+    def _check_owner(self, booking: Booking | None, telegram_id: int) -> None:
+        if (
+            booking is None
+            or booking.client.telegram_id != telegram_id
+            or booking.status not in BLOCKING_STATUSES
+            or booking.starts_at <= self.now()
+        ):
+            raise BookingNotFoundError
+
+    def _booking_master(self, booking: Booking) -> Master:
+        master = self._config.master(booking.master_id)
+        if master is None:
+            raise UnknownChoiceError(f"unknown master {booking.master_id!r}")
+        return master
+
+    async def _move_options(
+        self, session: AsyncSession, booking: Booking, master: Master, days: list[date]
+    ) -> dict[date, dict[datetime, list[str]]]:
+        duration = booking.ends_at - booking.starts_at
+        free = await self._free_by_day(session, duration, [master], days, booking.id)
+        current = booking.starts_at.astimezone(self._tz)
+        for by_start in free.values():
+            by_start.pop(current, None)  # "moving" to the same time changes nothing
+        return free
+
     # --- helpers ---
 
     def _resolve(self, service_id: str, master_id: str | None) -> tuple[Service, list[Master]]:
@@ -205,16 +363,23 @@ class BookingService:
         return service, masters
 
     async def _free_by_day(
-        self, session: AsyncSession, service: Service, masters: Sequence[Master], days: list[date]
+        self,
+        session: AsyncSession,
+        duration: timedelta,
+        masters: Sequence[Master],
+        days: list[date],
+        exclude_booking_id: int | None = None,
     ) -> dict[date, dict[datetime, list[str]]]:
         span = Interval(day_interval(days[0], self._tz).start, day_interval(days[-1], self._tz).end)
-        busy = await repo.busy_intervals(session, [m.id for m in masters], span.start, span.end)
+        busy = await repo.busy_intervals(
+            session, [m.id for m in masters], span.start, span.end, exclude_booking_id
+        )
         now = self.now()
         return {
             day: free_starts_by_master(
                 day=day,
                 masters=masters,
-                duration=service.duration,
+                duration=duration,
                 busy=busy,
                 now=now,
                 rules=self._config.booking,

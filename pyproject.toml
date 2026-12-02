@@ -9,3 +9,7 @@ python_version = "3.12"
 strict = true
 files = ["bot", "scripts"]
 plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["apscheduler.*"]
+ignore_missing_imports = true

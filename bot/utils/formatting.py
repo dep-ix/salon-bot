@@ -10,6 +10,8 @@ from bot.config import TimeRange, Weekday
 
 NBSP = " "  # keeps "15 000 ₽" on one line
 MINUTES_PER_HOUR = 60
+PLURAL_ELEVEN = 11
+PLURAL_TEENS_FIRST, PLURAL_TEENS_LAST = 12, 14
 
 
 def format_price(amount: int, currency: str, *, price_from: bool = False) -> str:
@@ -46,6 +48,16 @@ def format_duration(minutes: int) -> str:
     if rest or not hours:
         parts.append(f"{rest}{NBSP}{texts.MINUTES_SHORT}")
     return " ".join(parts)
+
+
+def plural(count: int, forms: tuple[str, str, str]) -> str:
+    """Russian plural: plural(2, ("час", "часа", "часов")) -> «часа»."""
+    tens, ones = count % 100, count % 10
+    if ones == 1 and tens != PLURAL_ELEVEN:
+        return forms[0]
+    if 2 <= ones <= 4 and not PLURAL_TEENS_FIRST <= tens <= PLURAL_TEENS_LAST:
+        return forms[1]
+    return forms[2]
 
 
 def format_time_range(value: TimeRange) -> str:
