@@ -304,4 +304,4 @@ def test_plural() -> None:
 
 
 def test_readme_path_is_project_root() -> None:
-    assert Path(PROJECT_ROOT, "README.md").is_file()
+    assert Path(PROJECT_ROOT, "README.md").is_file()  # the README style check reads it from here
