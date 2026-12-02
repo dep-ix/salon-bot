@@ -208,18 +208,24 @@ SHEET_STATUSES: Final = {
     "rejected": "Отклонена",
     "cancelled": "Отменена",
     "no_show": "Неявка",
+    "attended": "Визит состоялся",
 }
 
 SHEET_SUMMARY_TITLE: Final = "Сводка по записям"
 SHEET_SUMMARY_NOTE: Final = (
-    "Считается автоматически по листу «Записи». "
-    "Учитываются записи со статусами «Новая» и «Подтверждена»."
+    "Считается автоматически по листу «Записи», по дате визита. "
+    "Учитываются записи «Новая», «Подтверждена» и «Визит состоялся». "
+    "Выручка считается по ценам услуг, для услуг «от» по минимальной цене."
 )
+SHEET_SUMMARY_PERIOD_HEADER: Final = "Период"
+SHEET_SUMMARY_DATES_HEADER: Final = "Даты"
+SHEET_SUMMARY_BOOKINGS_HEADER: Final = "Записей"
+SHEET_SUMMARY_REVENUE_HEADER: Final = "Выручка"
 SHEET_SUMMARY_TODAY: Final = "Сегодня"
-SHEET_SUMMARY_WEEK: Final = "Неделя"
-SHEET_SUMMARY_BOOKINGS_TODAY: Final = "Записей сегодня"
-SHEET_SUMMARY_BOOKINGS_WEEK: Final = "Записей на этой неделе"
-SHEET_SUMMARY_REVENUE_WEEK: Final = "Выручка за неделю"
+SHEET_SUMMARY_NEXT_7_DAYS: Final = "Ближайшие 7 дней"
+SHEET_SUMMARY_MONTH: Final = "Этот месяц"
+SHEET_SUMMARY_PERIOD: Final = "с {start} по {end}"
+SHEET_SUMMARY_MASTERS_TITLE: Final = "По мастерам, ближайшие 7 дней"
 SHEET_SUMMARY_MASTER: Final = "Мастер"
 
 # --- Errors ---

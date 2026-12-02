@@ -56,6 +56,7 @@ class SheetSync:
         self._prepared = False
         self._failing = False
         self._in_flight: list[int] = []  # booking ids being sent right now
+        self.last_error: str | None = None  # short, secret-free reason of the last failure
 
     def wake(self) -> None:
         """Ask for a sync now (called after a booking change is committed)."""
@@ -79,6 +80,7 @@ class SheetSync:
             self._prepared = False  # the sheet may have been renamed or deleted
             await self._on_failure(exc)
             return False
+        self.last_error = None
         if self._failing:
             self._failing = False
             logger.info("Google Sheets sync works again")
@@ -113,6 +115,7 @@ class SheetSync:
 
     async def _on_failure(self, exc: Exception) -> None:
         reason = self._explain(exc)
+        self.last_error = reason
         async with self._sessions() as session, session.begin():
             if self._in_flight:
                 await repo.fail_sheet_syncs(session, self._in_flight, reason)

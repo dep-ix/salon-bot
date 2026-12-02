@@ -7,17 +7,19 @@ like "=SUM(…)" stays text, and dates work in formulas whatever the spreadsheet
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from enum import IntEnum
-from string import ascii_uppercase
+from string import Formatter, ascii_uppercase
 from typing import Any
 from zoneinfo import ZoneInfo
 
 from bot import texts
 from bot.config import AppConfig, GoogleSheetsConfig, Master
-from bot.db.models import Booking, BookingStatus
+from bot.db.models import COUNTED_STATUSES, Booking
+from bot.services.summary import NEXT_DAYS, Period
 from bot.utils.contacts import format_phone
 
 Cell = dict[str, Any]  # Sheets API CellData
@@ -41,29 +43,27 @@ class Col(IntEnum):
     COMMENT = 11
 
 
-COLUMN_WIDTHS: dict[Col, int] = {  # pixels
-    Col.ID: 50,
-    Col.CREATED: 130,
-    Col.CLIENT: 150,
-    Col.PHONE: 140,
-    Col.SERVICE: 230,
-    Col.MASTER: 90,
-    Col.DATE: 95,
-    Col.TIME: 65,
-    Col.PRICE: 100,
-    Col.STATUS: 120,
-    Col.RATING: 70,
+# Pixels. Each header must fit on one line next to the filter button (about 25 px).
+COLUMN_WIDTHS: dict[Col, int] = {
+    Col.ID: 60,
+    Col.CREATED: 140,
+    Col.CLIENT: 160,
+    Col.PHONE: 150,
+    Col.SERVICE: 250,
+    Col.MASTER: 110,
+    Col.DATE: 100,
+    Col.TIME: 90,
+    Col.PRICE: 110,
+    Col.STATUS: 150,
+    Col.RATING: 100,
     Col.COMMENT: 280,
 }
-SUMMARY_WIDTHS = (230, 150, 190, 170)  # columns A–D of «Сводка»
+SUMMARY_WIDTHS = (250, 160, 110, 140)  # columns A, B, C, D of «Сводка»
 BOOKINGS_INITIAL_ROWS = 1000
 SUMMARY_INITIAL_ROWS = 50
 HEADER_ROWS = 1
 TITLE_FONT_SIZE = 14
 NOTE_TEXT_COLOR = "#666666"
-
-# Statuses that count in «Сводка» (they hold the master's time).
-ACTIVE_STATUSES = (BookingStatus.NEW, BookingStatus.CONFIRMED)
 
 # Function argument separator. «;» works in every locale: locales with a decimal
 # comma (ru_RU) require it, and comma locales (en_US) accept it.
@@ -161,7 +161,7 @@ def booking_row(booking: Booking, config: AppConfig) -> SheetRow:
 # --- finding rows by № ---
 
 
-def _as_booking_id(value: object) -> int | None:
+def as_booking_id(value: object) -> int | None:
     if isinstance(value, bool):
         return None
     if isinstance(value, int):
@@ -177,7 +177,7 @@ def row_index_by_id(id_column: Sequence[object]) -> dict[int, int]:
     """№ -> 0-based row index. The header is skipped; the first match wins."""
     found: dict[int, int] = {}
     for index, value in enumerate(id_column):
-        booking_id = _as_booking_id(value) if index >= HEADER_ROWS else None
+        booking_id = as_booking_id(value) if index >= HEADER_ROWS else None
         if booking_id is not None:
             found.setdefault(booking_id, index)
     return found
@@ -255,7 +255,7 @@ def _header_format(sheets: GoogleSheetsConfig) -> dict[str, Any]:
         "textFormat": {"bold": True, "foregroundColor": rgb(sheets.colors.header_text)},
         "horizontalAlignment": "CENTER",
         "verticalAlignment": "MIDDLE",
-        "wrapStrategy": "WRAP",
+        "wrapStrategy": "OVERFLOW_CELL",
     }
 
 
@@ -292,9 +292,7 @@ def quote_sheet(title: str) -> str:
 
 
 def status_rules(sheet_id: int, sheets: GoogleSheetsConfig) -> list[Request]:
-    """Colors the whole row by its status (new — yellow, confirmed — green, …)."""
-    first_data_row = HEADER_ROWS + 1  # 1-based row number used in the formula
-    status_cell = f"${column_letter(Col.STATUS)}{first_data_row}"
+    """Colors the whole row by its status (new yellow, confirmed green, and so on)."""
     return [
         {
             "addConditionalFormatRule": {
@@ -312,7 +310,7 @@ def status_rules(sheet_id: int, sheets: GoogleSheetsConfig) -> list[Request]:
                         "condition": {
                             "type": "CUSTOM_FORMULA",
                             "values": [
-                                {"userEnteredValue": f'={status_cell}="{texts.SHEET_STATUSES[s]}"'}
+                                {"userEnteredValue": status_formula(texts.SHEET_STATUSES[s])}
                             ],
                         },
                         "format": {"backgroundColor": rgb(color)},
@@ -324,16 +322,63 @@ def status_rules(sheet_id: int, sheets: GoogleSheetsConfig) -> list[Request]:
     ]
 
 
-def bookings_setup_requests(sheet_id: int, sheets: GoogleSheetsConfig) -> list[Request]:
-    """Header, frozen first row, column widths, filter and status colors."""
+def status_formula(label: str) -> str:
+    """=$J2="Новая": true for rows whose status is `label`."""
+    return f'={_STATUS_CELL}="{label}"'
+
+
+_STATUS_CELL = f"${column_letter(Col.STATUS)}{HEADER_ROWS + 1}"  # 1-based first data row
+_STATUS_RULE = re.compile(rf'^={re.escape(_STATUS_CELL)}="[^"]*"$')
+
+
+def bot_rule_indexes(rules: Sequence[dict[str, Any]]) -> list[int]:
+    """Positions of the bot's own status color rules among a sheet's conditional formats.
+
+    They are found by their formula, so the owner's own rules are never touched.
+    """
+    found = []
+    for index, rule in enumerate(rules):
+        condition = rule.get("booleanRule", {}).get("condition", {})
+        values = condition.get("values") or [{}]
+        formula = str(values[0].get("userEnteredValue", ""))
+        if condition.get("type") == "CUSTOM_FORMULA" and _STATUS_RULE.match(formula):
+            found.append(index)
+    return found
+
+
+def _header_request(sheet_id: int, sheets: GoogleSheetsConfig) -> Request:
+    return {
+        "updateCells": {
+            "start": {"sheetId": sheet_id, "rowIndex": 0, "columnIndex": 0},
+            "rows": [{"values": _header_cells(texts.SHEET_COLUMNS, sheets)}],
+            "fields": STYLED_FIELDS,
+        }
+    }
+
+
+def bookings_format_requests(
+    sheet_id: int, sheets: GoogleSheetsConfig, existing_rules: Sequence[dict[str, Any]]
+) -> list[Request]:
+    """Re-applied on every start: header, widths and the bot's status colors.
+
+    Booking rows, the filter and the owner's own color rules are not touched.
+    """
+    deletes = [
+        {"deleteConditionalFormatRule": {"sheetId": sheet_id, "index": index}}
+        for index in sorted(bot_rule_indexes(existing_rules), reverse=True)
+    ]
     return [
-        {
-            "updateCells": {
-                "start": {"sheetId": sheet_id, "rowIndex": 0, "columnIndex": 0},
-                "rows": [{"values": _header_cells(texts.SHEET_COLUMNS, sheets)}],
-                "fields": STYLED_FIELDS,
-            }
-        },
+        _header_request(sheet_id, sheets),
+        *_column_widths(sheet_id, (COLUMN_WIDTHS[col] for col in Col)),
+        *deletes,
+        *status_rules(sheet_id, sheets),
+    ]
+
+
+def bookings_setup_requests(sheet_id: int, sheets: GoogleSheetsConfig) -> list[Request]:
+    """A new sheet: header, frozen first row, column widths, filter and status colors."""
+    return [
+        _header_request(sheet_id, sheets),
         {
             "updateSheetProperties": {
                 "properties": {
@@ -352,6 +397,55 @@ def bookings_setup_requests(sheet_id: int, sheets: GoogleSheetsConfig) -> list[R
 # --- «Сводка» ---
 
 
+class SummaryCol(IntEnum):
+    """Columns of the period table."""
+
+    LABEL = 0
+    DATES = 1
+    BOOKINGS = 2
+    REVENUE = 3
+
+
+class MasterCol(IntEnum):
+    """Columns of the per-master table."""
+
+    NAME = 0
+    BOOKINGS = 1
+    REVENUE = 2
+
+
+# 0-based row positions in «Сводка» (scripts/check_sheets.py reads the same cells).
+SUMMARY_PERIODS_HEADER_ROW = 3
+SUMMARY_PERIOD_ROWS: dict[Period, int] = {Period.TODAY: 4, Period.NEXT_7_DAYS: 5, Period.MONTH: 6}
+SUMMARY_MASTERS_TITLE_ROW = 8
+SUMMARY_MASTERS_HEADER_ROW = 9
+SUMMARY_MASTERS_FIRST_ROW = 10
+
+SUMMARY_PERIOD_LABELS: dict[Period, str] = {
+    Period.TODAY: texts.SHEET_SUMMARY_TODAY,
+    Period.NEXT_7_DAYS: texts.SHEET_SUMMARY_NEXT_7_DAYS,
+    Period.MONTH: texts.SHEET_SUMMARY_MONTH,
+}
+# First and last visit date of each period, as spreadsheet expressions.
+_PERIOD_BOUNDS: dict[Period, tuple[str, str]] = {
+    Period.TODAY: ("TODAY()", "TODAY()"),
+    Period.NEXT_7_DAYS: ("TODAY()", f"TODAY()+{NEXT_DAYS - 1}"),
+    Period.MONTH: (f"EOMONTH(TODAY(){ARG}-1)+1", f"EOMONTH(TODAY(){ARG}0)"),
+}
+SUMMARY_PERIODS_HEADER = (
+    texts.SHEET_SUMMARY_PERIOD_HEADER,
+    texts.SHEET_SUMMARY_DATES_HEADER,
+    texts.SHEET_SUMMARY_BOOKINGS_HEADER,
+    texts.SHEET_SUMMARY_REVENUE_HEADER,
+)
+SUMMARY_MASTER_HEADER = (
+    texts.SHEET_SUMMARY_MASTER,
+    texts.SHEET_SUMMARY_BOOKINGS_HEADER,
+    texts.SHEET_SUMMARY_REVENUE_HEADER,
+)
+SHEET_DAY_MONTH = "dd.mm"  # TEXT() pattern, matches summary.DAY_MONTH_FORMAT
+
+
 @dataclass(frozen=True, slots=True)
 class _Ranges:
     """Whole-column references into «Записи», e.g. 'Записи'!$G:$G."""
@@ -363,85 +457,86 @@ class _Ranges:
         return f"{quote_sheet(self.sheet)}!${letter}:${letter}"
 
 
-TODAY_CELL = "$B$4"
-WEEK_START_CELL = "$B$5"
-WEEK_END_CELL = "$C$5"
-MASTERS_FIRST_ROW = 12  # 1-based row of the first master
-
-
-def _active(func: str, criteria: str, ranges: _Ranges, sum_col: Col | None = None) -> str:
-    """COUNTIFS/SUMIFS over the active statuses, added together."""
+def _counted(func: str, criteria: str, ranges: _Ranges, sum_col: Col | None = None) -> str:
+    """COUNTIFS/SUMIFS over the counted statuses, added together."""
     prefix = f"{ranges(sum_col)}{ARG}" if sum_col is not None else ""
     status = ranges(Col.STATUS)
     parts = [
         f'{func}({prefix}{criteria}{ARG}{status}{ARG}"{texts.SHEET_STATUSES[s.value]}")'
-        for s in ACTIVE_STATUSES
+        for s in COUNTED_STATUSES
     ]
     return "=" + "+".join(parts)
 
 
-def _today(ranges: _Ranges) -> str:
-    return f"{ranges(Col.DATE)}{ARG}{TODAY_CELL}"
-
-
-def _week(ranges: _Ranges) -> str:
+def _period_criteria(period: Period, ranges: _Ranges) -> str:
     dates = ranges(Col.DATE)
-    return f'{dates}{ARG}">="&{WEEK_START_CELL}{ARG}{dates}{ARG}"<="&{WEEK_END_CELL}'
+    first, last = _PERIOD_BOUNDS[period]
+    return f'{dates}{ARG}">="&{first}{ARG}{dates}{ARG}"<="&{last}'
 
 
-def _master(ranges: _Ranges, row: int) -> str:
-    return f"{ranges(Col.MASTER)}{ARG}$A{row}"
+def _as_day_month(expression: str) -> str:
+    return f'TEXT({expression}{ARG}"{SHEET_DAY_MONTH}")'
+
+
+def _quoted(literal: str) -> str:
+    return '"' + literal.replace('"', '""') + '"'
+
+
+def template_formula(template: str, **parts: str) -> str:
+    """'с {start} по {end}' -> '="с "&<start>&" по "&<end>' (texts stay in texts.py)."""
+    pieces: list[str] = []
+    for literal, name, _, _ in Formatter().parse(template):
+        if literal:
+            pieces.append(_quoted(literal))
+        if name is not None:
+            pieces.append(parts[name])
+    return "=" + "&".join(pieces)
+
+
+def period_dates_formula(period: Period) -> str:
+    """«02.12» for one day, «с 02.12 по 08.12» for longer periods."""
+    first, last = _PERIOD_BOUNDS[period]
+    if first == last:
+        return "=" + _as_day_month(first)
+    return template_formula(
+        texts.SHEET_SUMMARY_PERIOD, start=_as_day_month(first), end=_as_day_month(last)
+    )
 
 
 def summary_cells(masters: Sequence[Master], currency: str) -> list[list[Cell]]:
-    """The «Сводка» grid from A1. Row numbers match TODAY_CELL, WEEK_*_CELL, MASTERS_FIRST_ROW."""
+    """The «Сводка» grid from A1 (header rows are styled by summary_requests())."""
     ranges = _Ranges(texts.SHEET_BOOKINGS)
     money = price_pattern(currency, price_from=False)
 
     def count(criteria: str) -> Cell:
-        return _formula(_active("COUNTIFS", criteria, ranges))
+        return _formula(_counted("COUNTIFS", criteria, ranges))
 
     def revenue(criteria: str) -> Cell:
-        formula = _active("SUMIFS", criteria, ranges, Col.PRICE)
+        formula = _counted("SUMIFS", criteria, ranges, Col.PRICE)
         return {**_formula(formula), **_number_format("CURRENCY", money)}
 
-    def as_date(formula: str) -> Cell:
-        return {**_formula(formula), **_number_format("DATE", DATE_PATTERN)}
-
-    week_start = f"=TODAY()-WEEKDAY(TODAY(){ARG}2)+1"  # Monday
-    grid: list[list[Cell]] = [
-        [_styled_text(texts.SHEET_SUMMARY_TITLE, {"bold": True, "fontSize": TITLE_FONT_SIZE})],
-        [_styled_text(texts.SHEET_SUMMARY_NOTE, {"italic": True, "foregroundColor": rgb(NOTE_TEXT_COLOR)})],
-        [],
-        [_text(texts.SHEET_SUMMARY_TODAY), as_date("=TODAY()")],
-        [_text(texts.SHEET_SUMMARY_WEEK), as_date(week_start), as_date(f"={WEEK_START_CELL}+6")],
-        [],
-        [_text(texts.SHEET_SUMMARY_BOOKINGS_TODAY), count(_today(ranges))],
-        [_text(texts.SHEET_SUMMARY_BOOKINGS_WEEK), count(_week(ranges))],
-        [_text(texts.SHEET_SUMMARY_REVENUE_WEEK), revenue(_week(ranges))],
-        [],
-        [],  # master table header, styled by summary_requests()
+    grid: list[list[Cell]] = [[] for _ in range(SUMMARY_MASTERS_FIRST_ROW)]
+    grid[0] = [_styled_text(texts.SHEET_SUMMARY_TITLE, {"bold": True, "fontSize": TITLE_FONT_SIZE})]
+    grid[1] = [
+        _styled_text(texts.SHEET_SUMMARY_NOTE, {"italic": True, "foregroundColor": rgb(NOTE_TEXT_COLOR)})
     ]
+    grid[SUMMARY_PERIODS_HEADER_ROW] = [_text(title) for title in SUMMARY_PERIODS_HEADER]
+    for period, row in SUMMARY_PERIOD_ROWS.items():
+        criteria = _period_criteria(period, ranges)
+        grid[row] = [
+            _text(SUMMARY_PERIOD_LABELS[period]),
+            _formula(period_dates_formula(period)),
+            count(criteria),
+            revenue(criteria),
+        ]
+    grid[SUMMARY_MASTERS_TITLE_ROW] = [_styled_text(texts.SHEET_SUMMARY_MASTERS_TITLE, {"bold": True})]
+    grid[SUMMARY_MASTERS_HEADER_ROW] = [_text(title) for title in SUMMARY_MASTER_HEADER]
+    next_days = _period_criteria(Period.NEXT_7_DAYS, ranges)
     for offset, master in enumerate(masters):
-        row = MASTERS_FIRST_ROW + offset
-        by_master = _master(ranges, row)
-        grid.append(
-            [
-                _text(master.name),
-                count(f"{by_master}{ARG}{_today(ranges)}"),
-                count(f"{by_master}{ARG}{_week(ranges)}"),
-                revenue(f"{by_master}{ARG}{_week(ranges)}"),
-            ]
-        )
+        a1_row = SUMMARY_MASTERS_FIRST_ROW + offset + 1
+        criteria = f"{ranges(Col.MASTER)}{ARG}$A{a1_row}{ARG}{next_days}"
+        grid.append([_text(master.name), count(criteria), revenue(criteria)])
     return grid
-
-
-SUMMARY_MASTER_HEADER = (
-    texts.SHEET_SUMMARY_MASTER,
-    texts.SHEET_SUMMARY_BOOKINGS_TODAY,
-    texts.SHEET_SUMMARY_BOOKINGS_WEEK,
-    texts.SHEET_SUMMARY_REVENUE_WEEK,
-)
 
 
 def _number_format(kind: str, pattern: str) -> Cell:
@@ -454,8 +549,10 @@ def _styled_text(value: str, text_format: dict[str, Any]) -> Cell:
 
 def summary_requests(sheet_id: int, config: AppConfig) -> list[Request]:
     """Rewrites «Сводка» completely (it only holds formulas, so this is safe)."""
+    sheets = config.google_sheets
     grid = summary_cells(config.masters, config.locale.currency)
-    grid[MASTERS_FIRST_ROW - 2] = _header_cells(SUMMARY_MASTER_HEADER, config.google_sheets)
+    grid[SUMMARY_PERIODS_HEADER_ROW] = _header_cells(SUMMARY_PERIODS_HEADER, sheets)
+    grid[SUMMARY_MASTERS_HEADER_ROW] = _header_cells(SUMMARY_MASTER_HEADER, sheets)
     return [
         {"updateCells": {"range": {"sheetId": sheet_id}, "fields": STYLED_FIELDS}},  # clear
         {
@@ -467,3 +564,12 @@ def summary_requests(sheet_id: int, config: AppConfig) -> list[Request]:
         },
         *_column_widths(sheet_id, SUMMARY_WIDTHS),
     ]
+
+
+# --- the default empty sheet of a new spreadsheet ---
+
+DEFAULT_SHEET_TITLES = ("Лист1", "Sheet1")
+
+
+def delete_sheet_request(sheet_id: int) -> Request:
+    return {"deleteSheet": {"sheetId": sheet_id}}

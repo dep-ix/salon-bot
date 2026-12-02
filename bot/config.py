@@ -337,4 +337,4 @@ def load_config(path: Path = DEFAULT_CONFIG_PATH) -> AppConfig:
 
 
 def load_settings() -> Settings:
-    return Settings()  # type: ignore[call-arg]  # values come from the environment
+    return Settings()  # values come from the environment

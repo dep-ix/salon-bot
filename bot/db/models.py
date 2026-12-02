@@ -40,10 +40,18 @@ class BookingStatus(StrEnum):
     REJECTED = "rejected"
     CANCELLED = "cancelled"
     NO_SHOW = "no_show"
+    ATTENDED = "attended"  # the admin marked «Пришёл»
 
 
 # Statuses that occupy the master's time.
 BLOCKING_STATUSES: tuple[BookingStatus, ...] = (BookingStatus.NEW, BookingStatus.CONFIRMED)
+
+# Statuses counted in «Сводка» and in the stats.
+COUNTED_STATUSES: tuple[BookingStatus, ...] = (
+    BookingStatus.NEW,
+    BookingStatus.CONFIRMED,
+    BookingStatus.ATTENDED,
+)
 
 
 class Base(DeclarativeBase):

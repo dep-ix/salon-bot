@@ -87,6 +87,10 @@ async def get_booking(session: AsyncSession, booking_id: int) -> Booking | None:
     return await session.get(Booking, booking_id)
 
 
+async def all_bookings(session: AsyncSession) -> list[Booking]:
+    return list(await session.scalars(select(Booking).order_by(Booking.id)))
+
+
 async def change_status(
     session: AsyncSession,
     booking_id: int,

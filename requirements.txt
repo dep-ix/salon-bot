@@ -12,3 +12,7 @@ tzdata==2026.6
 # Tests
 pytest==9.2.0
 pytest-asyncio==1.5.0
+
+# Type checks
+mypy==2.4.1
+types-PyYAML==6.0.12.20261122

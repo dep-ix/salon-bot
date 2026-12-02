@@ -50,6 +50,7 @@ google_sheets:
       rejected: "#EFEFEF"       # grey
       cancelled: "#EFEFEF"      # grey
       no_show: "#F4CCCC"        # red
+      attended: "#CFE2F3"       # light blue
 
 logging:
   level: "INFO"

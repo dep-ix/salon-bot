@@ -7,8 +7,10 @@ from __future__ import annotations
 
 import itertools
 import random
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import gspread
 from gspread import Client, Spreadsheet
@@ -25,6 +27,23 @@ HTTP_NOT_FOUND = 404
 HTTP_TOO_MANY_REQUESTS = 429
 MAX_SHEET_ID = 2**31 - 1
 ID_COLUMN = layout.column_letter(layout.Col.ID)
+METADATA_FIELDS = "sheets(properties(sheetId,title),conditionalFormats)"
+
+
+@dataclass(frozen=True, slots=True)
+class _SheetInfo:
+    id: int
+    rules: list[dict[str, Any]]  # conditional format rules, in order
+
+
+def _sheets_by_title(metadata: Mapping[str, Any]) -> dict[str, _SheetInfo]:
+    return {
+        sheet["properties"]["title"]: _SheetInfo(
+            id=sheet["properties"].get("sheetId", 0),  # the API omits a zero id
+            rules=list(sheet.get("conditionalFormats", [])),
+        )
+        for sheet in metadata.get("sheets", [])
+    }
 
 
 class GoogleBookingSheet:
@@ -37,19 +56,21 @@ class GoogleBookingSheet:
         self._bookings_sheet_id: int | None = None
 
     def prepare(self) -> bool:
-        """Creates missing sheets and rewrites «Сводка». True if «Записи» was just created."""
+        """Creates missing sheets, re-applies the «Записи» look, rewrites «Сводка».
+
+        Returns True if «Записи» was just created.
+        """
         spreadsheet = self._open()
-        existing = {ws.title: ws.id for ws in spreadsheet.worksheets()}
-        free_ids = _free_sheet_ids(set(existing.values()))
+        sheets = _sheets_by_title(spreadsheet.fetch_sheet_metadata(params={"fields": METADATA_FIELDS}))
+        free_ids = _free_sheet_ids({sheet.id for sheet in sheets.values()})
+        sheets_config = self._config.google_sheets
         requests: list[Request] = [
-            layout.spreadsheet_settings_request(
-                self._config.locale.timezone, self._config.google_sheets.locale
-            )
+            layout.spreadsheet_settings_request(self._config.locale.timezone, sheets_config.locale)
         ]
 
-        bookings_id = existing.get(texts.SHEET_BOOKINGS)
-        created = bookings_id is None
-        if bookings_id is None:
+        bookings = sheets.get(texts.SHEET_BOOKINGS)
+        created = bookings is None
+        if bookings is None:
             bookings_id = next(free_ids)
             requests += [
                 layout.add_sheet_request(
@@ -59,11 +80,14 @@ class GoogleBookingSheet:
                     rows=layout.BOOKINGS_INITIAL_ROWS,
                     columns=len(layout.Col),
                 ),
-                *layout.bookings_setup_requests(bookings_id, self._config.google_sheets),
+                *layout.bookings_setup_requests(bookings_id, sheets_config),
             ]
+        else:
+            bookings_id = bookings.id
+            requests += layout.bookings_format_requests(bookings_id, sheets_config, bookings.rules)
 
-        summary_id = existing.get(texts.SHEET_SUMMARY)
-        if summary_id is None:
+        summary = sheets.get(texts.SHEET_SUMMARY)
+        if summary is None:
             summary_id = next(free_ids)
             requests.append(
                 layout.add_sheet_request(
@@ -74,12 +98,48 @@ class GoogleBookingSheet:
                     columns=len(layout.SUMMARY_WIDTHS),
                 )
             )
+        else:
+            summary_id = summary.id
         requests += layout.summary_requests(summary_id, self._config)
+        requests += [
+            layout.delete_sheet_request(sheet.id) for sheet in self._empty_default_sheets(sheets)
+        ]
 
         # One batchUpdate is atomic: either the whole setup is applied or nothing.
         spreadsheet.batch_update({"requests": requests})
         self._bookings_sheet_id = bookings_id
         return created
+
+    def _empty_default_sheets(self, sheets: dict[str, _SheetInfo]) -> list[_SheetInfo]:
+        """«Лист1» of a new spreadsheet, if it holds nothing.
+
+        Our two sheets always exist after prepare(), so deleting it never leaves zero sheets.
+        """
+        spreadsheet = self._open()
+        empty = []
+        for title in layout.DEFAULT_SHEET_TITLES:
+            sheet = sheets.get(title)
+            if sheet is None or title in (texts.SHEET_BOOKINGS, texts.SHEET_SUMMARY):
+                continue
+            response = spreadsheet.values_get(
+                layout.quote_sheet(title), params={"valueRenderOption": "FORMULA"}
+            )
+            if not response.get("values"):
+                empty.append(sheet)
+        return empty
+
+    def read_values(self, title: str, *, formatted: bool) -> list[list[Any]]:
+        """Values of a whole sheet (used by scripts/check_sheets.py)."""
+        option = "FORMATTED_VALUE" if formatted else "UNFORMATTED_VALUE"
+        response = self._open().values_get(
+            layout.quote_sheet(title), params={"valueRenderOption": option}
+        )
+        values: list[list[Any]] = response.get("values") or []
+        return values
+
+    def sheet_titles(self) -> list[str]:
+        metadata = self._open().fetch_sheet_metadata(params={"fields": METADATA_FIELDS})
+        return list(_sheets_by_title(metadata))
 
     def upsert(self, rows: Sequence[SheetRow]) -> None:
         """Writes the rows: the same row for a known №, a new row otherwise."""

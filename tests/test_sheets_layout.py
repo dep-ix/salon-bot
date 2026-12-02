@@ -12,6 +12,7 @@ from bot.config import AppConfig
 from bot.db.models import Booking, BookingStatus
 from bot.services.sheets import layout
 from bot.services.sheets.layout import Col, SheetRow
+from bot.services.summary import Period
 
 TUESDAY_14_00_MSK = datetime(2026, 12, 8, 11, 0, tzinfo=UTC)
 CREATED_MSK = datetime(2026, 12, 7, 6, 30, tzinfo=UTC)  # 09:30 Moscow
@@ -154,28 +155,58 @@ def test_rgb() -> None:
     assert layout.rgb("#FF0080") == {"red": 1.0, "green": 0.0, "blue": 128 / 255}
 
 
-def formula_at(grid: list[list[dict[str, Any]]], a1_row: int, column: int) -> str:
-    return str(grid[a1_row - 1][column]["userEnteredValue"]["formulaValue"])
+def formula(grid: list[list[dict[str, Any]]], row: int, column: int) -> str:
+    """Formula at a 0-based grid position."""
+    return str(grid[row][column]["userEnteredValue"]["formulaValue"])
 
 
-def test_summary_formulas(config: AppConfig) -> None:
+COUNTED_LABELS = ("Новая", "Подтверждена", "Визит состоялся")
+
+
+def test_summary_periods(config: AppConfig) -> None:
     grid = layout.summary_cells(config.masters, "₽")
-    assert formula_at(grid, 4, 1) == "=TODAY()"  # TODAY_CELL = $B$4
-    assert formula_at(grid, 5, 1) == "=TODAY()-WEEKDAY(TODAY();2)+1"  # WEEK_START_CELL
-    assert formula_at(grid, 5, 2) == "=$B$5+6"  # WEEK_END_CELL
+    rows = layout.SUMMARY_PERIOD_ROWS
+    labels = [value(grid[rows[p]][layout.SummaryCol.LABEL]) for p in Period]
+    assert labels == ["Сегодня", "Ближайшие 7 дней", "Этот месяц"]
 
-    today = formula_at(grid, 7, 1)
-    assert today == (
-        "=COUNTIFS('Записи'!$G:$G;$B$4;'Записи'!$J:$J;\"Новая\")"
-        "+COUNTIFS('Записи'!$G:$G;$B$4;'Записи'!$J:$J;\"Подтверждена\")"
+    today = formula(grid, rows[Period.TODAY], layout.SummaryCol.BOOKINGS)
+    assert today == "+".join(
+        f"{'=' if i == 0 else ''}COUNTIFS('Записи'!$G:$G;\">=\"&TODAY();'Записи'!$G:$G;"
+        f"\"<=\"&TODAY();'Записи'!$J:$J;\"{label}\")"
+        for i, label in enumerate(COUNTED_LABELS)
     )
-    revenue = formula_at(grid, 9, 1)
-    assert revenue.startswith("=SUMIFS('Записи'!$I:$I;'Записи'!$G:$G;\">=\"&$B$5;")
+    week = formula(grid, rows[Period.NEXT_7_DAYS], layout.SummaryCol.REVENUE)
+    assert week.startswith(
+        "=SUMIFS('Записи'!$I:$I;'Записи'!$G:$G;\">=\"&TODAY();'Записи'!$G:$G;\"<=\"&TODAY()+6;"
+    )
+    month = formula(grid, rows[Period.MONTH], layout.SummaryCol.BOOKINGS)
+    assert "\">=\"&EOMONTH(TODAY();-1)+1;" in month and "\"<=\"&EOMONTH(TODAY();0);" in month
+    for status in ("Отклонена", "Отменена", "Неявка"):
+        assert status not in month
 
-    first_master = layout.MASTERS_FIRST_ROW
-    assert value(grid[first_master - 1][0]) == "Анна"
-    assert "'Записи'!$F:$F;$A12;" in formula_at(grid, first_master, 1)
-    assert len(grid) == first_master - 1 + len(config.masters)
+
+def test_summary_period_dates_are_text_without_dashes(config: AppConfig) -> None:
+    grid = layout.summary_cells(config.masters, "₽")
+    rows = layout.SUMMARY_PERIOD_ROWS
+    dates = layout.SummaryCol.DATES
+    assert formula(grid, rows[Period.TODAY], dates) == '=TEXT(TODAY();"dd.mm")'
+    assert formula(grid, rows[Period.NEXT_7_DAYS], dates) == (
+        '="с "&TEXT(TODAY();"dd.mm")&" по "&TEXT(TODAY()+6;"dd.mm")'
+    )
+
+
+def test_template_formula_quotes_literals() -> None:
+    assert layout.template_formula('a "b" {x}', x="X()") == '="a ""b"" "&X()'
+
+
+def test_summary_master_table(config: AppConfig) -> None:
+    grid = layout.summary_cells(config.masters, "₽")
+    first = layout.SUMMARY_MASTERS_FIRST_ROW
+    assert value(grid[first][layout.MasterCol.NAME]) == "Анна"
+    count = formula(grid, first, layout.MasterCol.BOOKINGS)
+    assert f"'Записи'!$F:$F;$A{first + 1};" in count  # A1 row of this master
+    assert "TODAY()+6" in count
+    assert len(grid) == first + len(config.masters)
 
 
 def test_summary_formulas_use_semicolons_only(config: AppConfig) -> None:
@@ -195,8 +226,31 @@ def test_summary_requests_clear_then_write(config: AppConfig) -> None:
         "updateCells": {"range": {"sheetId": 7}, "fields": layout.STYLED_FIELDS}
     }
     rows = requests[1]["updateCells"]["rows"]
-    header = rows[layout.MASTERS_FIRST_ROW - 2]["values"]
+    header = rows[layout.SUMMARY_MASTERS_HEADER_ROW]["values"]
     assert [value(c) for c in header] == list(layout.SUMMARY_MASTER_HEADER)
+    periods_header = rows[layout.SUMMARY_PERIODS_HEADER_ROW]["values"]
+    assert periods_header[0]["userEnteredFormat"]["textFormat"]["bold"] is True
+
+
+def test_bot_rule_indexes_skip_owner_rules() -> None:
+    def rule(kind: str, formula: str) -> dict[str, Any]:
+        return {"booleanRule": {"condition": {"type": kind, "values": [{"userEnteredValue": formula}]}}}
+
+    rules = [
+        rule("CUSTOM_FORMULA", '=$J2="Новая"'),
+        rule("CUSTOM_FORMULA", '=$K2>3'),
+        rule("TEXT_EQ", '=$J2="Новая"'),
+        {"gradientRule": {}},
+        rule("CUSTOM_FORMULA", '=$J2="Визит состоялся"'),
+    ]
+    assert layout.bot_rule_indexes(rules) == [0, 4]
+
+
+def test_columns_are_wide_enough_for_headers() -> None:
+    filter_button = 25
+    pixels_per_letter = 9  # bold Arial 10, generous
+    for col, title in zip(Col, texts.SHEET_COLUMNS, strict=True):
+        assert layout.COLUMN_WIDTHS[col] >= len(title) * pixels_per_letter + filter_button, title
 
 
 def test_spreadsheet_settings(config: AppConfig) -> None:
