@@ -246,7 +246,7 @@ def _summary_strings(config: AppConfig) -> Iterator[tuple[str, str]]:
 
 
 # Files a salon owner or a client reads (the README is shown to clients).
-DOCUMENTS = ("README.md", "docs/README.md", ".env.example")
+DOCUMENTS = ("README.md", "docs/README.md", ".env.example", "LICENSE")
 
 
 def _readme() -> list[tuple[str, str]]:
