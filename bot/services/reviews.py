@@ -1,4 +1,4 @@
-"""«Как всё прошло?» after the visit (stage 4).
+"""«Как всё прошло?» after the visit.
 
 Restart-safe like the reminders: every check reads due visits from the database, marks the
 request as sent (compare-and-set) and only then sends it. A network error clears the mark.

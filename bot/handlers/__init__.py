@@ -22,7 +22,7 @@ def build_root_router() -> Router:
         chatid.router,
         booking_actions.router,
         demo_card.router,  # ✅/❌ on a demo visitor's copy of the admin card
-        demo_show.router,  # «Показать напоминание / запрос отзыва»
+        demo_show.router,  # «Показать напоминание / запрос отзыва» (demo)
         panel.router,
         block_time.router,
         admin_demo.router,

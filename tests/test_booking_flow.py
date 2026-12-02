@@ -307,7 +307,7 @@ async def test_admin_confirms_and_client_is_notified(env: Env) -> None:
     assert (await env.bookings())[0].status is BookingStatus.NEW
 
     await env.tg.press(ADMIN, card, data, chat_id=ADMIN_CHAT)
-    assert "✅ Подтверждено (Дина, " in env.session.last_screen()
+    assert "✅ Подтверждено (Дина, " in env.session.last_screen()  # who decided, and when
     assert env.session.last_buttons() == []
     to_client = env.session.of(SendMessage)[-1]
     assert int(to_client.chat_id) == CLIENT["id"]

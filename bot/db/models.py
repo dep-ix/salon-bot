@@ -44,7 +44,7 @@ class BookingStatus(StrEnum):
     ATTENDED = "attended"  # the admin marked «Пришёл»
 
 
-# Statuses that occupy the master's time.
+# Statuses that occupy the master's time: rejected and cancelled bookings free it.
 BLOCKING_STATUSES: tuple[BookingStatus, ...] = (BookingStatus.NEW, BookingStatus.CONFIRMED)
 
 # Statuses whose visit outcome the admin can mark once the visit has started.
@@ -55,7 +55,7 @@ OUTCOME_STATUSES: tuple[BookingStatus, ...] = (
     BookingStatus.NO_SHOW,
 )
 
-# Statuses a visit can be rated in (attended, or confirmed and not marked).
+# Statuses a visit can be rated in: attended, or confirmed and not marked.
 REVIEWABLE_STATUSES: tuple[BookingStatus, ...] = (BookingStatus.CONFIRMED, BookingStatus.ATTENDED)
 
 # Statuses that can never be rated (/demo_review refuses them).
@@ -77,7 +77,7 @@ class Base(DeclarativeBase):
 
 
 class Client(Base):
-    """The last name and phone a Telegram user booked with."""
+    """The last name and phone a Telegram user booked with: offered again next time."""
 
     __tablename__ = "clients"
 

@@ -1,4 +1,4 @@
-"""Client name and phone: validation, normalization, display."""
+"""Client name and phone: validation, normalization, display (only Russian and Kazakh +7 numbers)."""
 
 from __future__ import annotations
 

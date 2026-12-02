@@ -86,7 +86,7 @@ def period_text(period: Period, today: date) -> str:
 def compute(
     bookings: Iterable[Booking], master_names: Sequence[str], today: date, tz: ZoneInfo
 ) -> Summary:
-    """Counts bookings by visit date. Revenue is the stored (minimum) price."""
+    """Counts bookings by visit date. Revenue is the stored price (the minimum one for «от» services)."""
     summary = Summary(
         masters={name: Totals() for name in master_names},
         daily={day: 0 for day in daily_days(today)},

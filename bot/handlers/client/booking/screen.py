@@ -1,4 +1,4 @@
-"""Renders booking steps into the single flow message (one edited message)."""
+"""Renders booking steps into the single flow message (the chat stays clean)."""
 
 from __future__ import annotations
 

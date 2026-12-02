@@ -119,7 +119,7 @@ def free_starts_by_master(
 
 
 def pick_master(candidates: Sequence[str], load: Mapping[str, int]) -> str:
-    """Fewest bookings that day; on a tie, the first one in config order."""
+    """«Любой мастер»: fewest bookings that day; on a tie, the first one in config order."""
     if not candidates:
         raise ValueError("no candidates to pick from")
     return min(enumerate(candidates), key=lambda item: (load.get(item[1], 0), item[0]))[1]
