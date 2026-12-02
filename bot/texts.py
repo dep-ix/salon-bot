@@ -71,6 +71,113 @@ CONTACTS: Final = (
 )
 DAY_OFF: Final = "выходной"
 
+# --- Booking flow ---
+
+BOOKING_TITLE: Final = "📅 <b>Запись</b>"
+SUMMARY_SERVICE: Final = "Услуга: {name}"
+SUMMARY_MASTER: Final = "Мастер: {name}"
+SUMMARY_ANY_MASTER: Final = "любой свободный"
+SUMMARY_DATE: Final = "Дата: {date}"
+SUMMARY_TIME: Final = "Время: {time}"
+
+STEP_CATEGORY: Final = "Выберите направление:"
+STEP_SERVICE: Final = "Выберите услугу:"
+STEP_MASTER: Final = "Выберите мастера:"
+MASTER_LINE: Final = "• {name} — {specialization}"
+BTN_ANY_MASTER: Final = "Любой свободный мастер"
+STEP_DATE: Final = "Выберите дату. Дни с отметкой ✕ недоступны."
+DATE_UNAVAILABLE_MARK: Final = "✕"
+DAY_OFF_ALERT: Final = "Это выходной день. Выберите другую дату."
+DAY_FULL_ALERT: Final = "На этот день свободного времени нет. Выберите другую дату."
+STEP_TIME: Final = "Выберите время:"
+NO_TIMES: Final = "На этот день свободного времени не осталось. Выберите другую дату."
+
+STEP_CONTACT: Final = "Записать на имя {name}, {phone}?"
+BTN_YES: Final = "Да"
+BTN_CHANGE_CONTACT: Final = "Изменить данные"
+STEP_NAME: Final = "Как к вам обращаться? Напишите имя."
+STEP_NAME_WITH_PROFILE: Final = "Как к вам обращаться? Напишите имя или нажмите кнопку ниже."
+NAME_INVALID: Final = "Пожалуйста, напишите имя буквами — от 2 до 50 символов."
+STEP_PHONE: Final = (
+    "Укажите номер телефона: нажмите кнопку «Отправить номер» внизу экрана "
+    "или напишите номер, например +7 999 123-45-67."
+)
+PHONE_PROMPT: Final = "Отправить номер можно кнопкой ниже."
+BTN_SEND_PHONE: Final = "📱 Отправить номер"
+PHONE_PLACEHOLDER: Final = "+7 999 123-45-67"
+PHONE_INVALID: Final = (
+    "Не получилось распознать номер. Нужен номер, который начинается с +7 или 8, "
+    "например +7 999 123-45-67."
+)
+KEYBOARD_CLEANUP: Final = "…"
+
+STEP_CONFIRM: Final = "Проверьте, пожалуйста, данные записи:"
+BOOKING_CARD: Final = (
+    "Услуга: {service}\n"
+    "Мастер: {master}\n"
+    "Дата: {date}\n"
+    "Время: {time}\n"
+    "Цена: {price}\n"
+    "Адрес: {address}\n"
+    "На имя: {name}, {phone}"
+)
+BTN_CONFIRM: Final = "✅ Подтвердить"
+BTN_EDIT: Final = "✏️ Изменить"
+
+BOOKING_CREATED: Final = (
+    "✅ <b>Запись создана</b>\n\n"
+    "{card}\n\n"
+    "Администратор подтвердит запись в ближайшее время — мы пришлём уведомление."
+)
+BTN_TO_MENU: Final = "← В главное меню"
+
+SLOT_TAKEN: Final = "Извините, это время только что заняли. Вот ближайшее свободное:"
+SLOT_TAKEN_NONE: Final = (
+    "Извините, это время только что заняли, а свободных окон рядом нет. "
+    "Пожалуйста, выберите другую дату."
+)
+BTN_OTHER_DATE: Final = "📅 Выбрать другую дату"
+ALT_SLOT_BUTTON: Final = "{date} · {time}"
+
+FLOW_CANCELLED: Final = "Запись отменена"
+STALE_BUTTON: Final = "Эта кнопка больше не активна. Откройте меню: /start"
+
+# --- Admin notifications ---
+
+ADMIN_NEW_BOOKING: Final = (
+    "🆕 <b>Новая запись №{id}</b>\n\n"
+    "Клиент: {client}\n"
+    "Телефон: {phone}\n"
+    "Услуга: {service}\n"
+    "Мастер: {master}\n"
+    "Дата: {date}\n"
+    "Время: {start}–{end}\n"
+    "Цена: {price}"
+)
+ADMIN_CONFIRMED_LINE: Final = "✅ Подтверждено · {admin}, {time}"
+ADMIN_REJECTED_LINE: Final = "❌ Отклонено · {admin}, {time}"
+BTN_ADMIN_CONFIRM: Final = "✅ Подтвердить"
+BTN_ADMIN_REJECT: Final = "❌ Отклонить"
+ADMIN_NO_ACCESS: Final = "Нет доступа"
+ADMIN_ALREADY_DECIDED: Final = "Эта запись уже обработана"
+ADMIN_DONE_CONFIRMED: Final = "Запись подтверждена"
+ADMIN_DONE_REJECTED: Final = "Запись отклонена"
+ADMIN_NAME_FALLBACK: Final = "администратор"
+
+# --- Client notifications ---
+
+CLIENT_BOOKING_SUMMARY: Final = "{service}, мастер {master}\n{date}, {time}"
+CLIENT_CONFIRMED: Final = (
+    "✅ <b>Запись подтверждена</b>\n\n"
+    "{summary}\n\n"
+    "Ждём вас по адресу: {address}"
+)
+CLIENT_REJECTED: Final = (
+    "<b>К сожалению, администратор не смог подтвердить запись</b>\n\n"
+    "{summary}\n\n"
+    "Пожалуйста, выберите другое время."
+)
+
 # --- Admin ---
 
 CHAT_ID: Final = "ID этого чата: <code>{chat_id}</code>"

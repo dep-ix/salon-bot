@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from datetime import date, time
+from datetime import date, time, timedelta
 from enum import StrEnum
 from pathlib import Path
 from typing import Annotated, Any, Self
@@ -119,6 +119,23 @@ class BookingRules(_Strict):
     slot_step_minutes: int = Field(gt=0)
     min_lead_time_minutes: int = Field(ge=0)
     horizon_days: int = Field(gt=0)
+    alternatives_count: int = Field(gt=0)
+
+    @property
+    def slot_step(self) -> timedelta:
+        return timedelta(minutes=self.slot_step_minutes)
+
+    @property
+    def min_lead_time(self) -> timedelta:
+        return timedelta(minutes=self.min_lead_time_minutes)
+
+
+class DatabaseConfig(_Strict):
+    path: Path
+
+    @property
+    def file_path(self) -> Path:
+        return self.path if self.path.is_absolute() else PROJECT_ROOT / self.path
 
 
 class Reviews(_Strict):
@@ -156,6 +173,10 @@ class Service(_Strict):
     duration_minutes: int = Field(gt=0)
     description: str
 
+    @property
+    def duration(self) -> timedelta:
+        return timedelta(minutes=self.duration_minutes)
+
 
 class Master(_Strict):
     id: str
@@ -169,6 +190,7 @@ class AppConfig(_Strict):
     salon: Salon
     locale: Locale
     booking: BookingRules
+    database: DatabaseConfig
     reviews: Reviews
     assets: Assets
     logging: LoggingConfig
@@ -207,6 +229,19 @@ class AppConfig(_Strict):
 
     def services_in(self, category_id: str) -> list[Service]:
         return [s for s in self.services if s.category == category_id]
+
+    def category(self, category_id: str) -> Category | None:
+        return next((c for c in self.categories if c.id == category_id), None)
+
+    def service(self, service_id: str) -> Service | None:
+        return next((s for s in self.services if s.id == service_id), None)
+
+    def master(self, master_id: str) -> Master | None:
+        return next((m for m in self.masters if m.id == master_id), None)
+
+    def masters_for(self, service_id: str) -> list[Master]:
+        """Masters who do the service, in config order."""
+        return [m for m in self.masters if service_id in m.services]
 
 
 def _require_unique(kind: str, ids: list[str]) -> None:

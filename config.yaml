@@ -24,6 +24,10 @@ booking:
   slot_step_minutes: 30
   min_lead_time_minutes: 60
   horizon_days: 14
+  alternatives_count: 3     # free slots offered when the chosen one was just taken
+
+database:
+  path: "salon.db"
 
 reviews:
   url: "https://yandex.ru/maps/"

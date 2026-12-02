@@ -20,7 +20,7 @@ from bot.views.info import contacts_text, greeting_text, services_text
 router = Router(name="client_menu")
 router.callback_query.filter(F.message.chat.type == ChatType.PRIVATE)
 
-NOT_READY_YET = {MenuAction.BOOK, MenuAction.MY_BOOKINGS}
+NOT_READY_YET = {MenuAction.MY_BOOKINGS}  # stage 3
 
 
 @router.callback_query(MenuCallback.filter(F.action == MenuAction.HOME))

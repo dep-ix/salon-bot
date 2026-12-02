@@ -7,21 +7,33 @@ import logging
 import sys
 
 from aiogram import Bot, Dispatcher
-from pydantic import ValidationError
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
+from aiogram.fsm.storage.memory import SimpleEventIsolation
+from pydantic import ValidationError
 
 from bot.bot_profile import setup_bot_profile
 from bot.config import AppConfig, Settings, load_config, load_settings
+from bot.db.engine import create_engine, create_session_factory, init_db
 from bot.handlers import build_root_router
 from bot.handlers.errors import on_error
 from bot.logging_setup import setup_logging
+from bot.services.booking import BookingService
 
 logger = logging.getLogger("bot")
 
 
-def build_dispatcher(config: AppConfig, settings: Settings) -> Dispatcher:
-    dispatcher = Dispatcher(config=config, settings=settings)
+def build_dispatcher(
+    config: AppConfig, settings: Settings, booking_service: BookingService
+) -> Dispatcher:
+    # Event isolation: updates of one user are handled one at a time,
+    # so a double tap can never run the same step twice in parallel.
+    dispatcher = Dispatcher(
+        events_isolation=SimpleEventIsolation(),
+        config=config,
+        settings=settings,
+        booking_service=booking_service,
+    )
     dispatcher.errors.register(on_error)
     dispatcher.include_router(build_root_router())
     return dispatcher
@@ -37,11 +49,15 @@ async def run() -> None:
     if settings.admin_chat_id is None:
         logger.warning("ADMIN_CHAT_ID is empty: admin notifications are disabled")
 
+    engine = create_engine(config.database.file_path)
+    await init_db(engine)
+    booking_service = BookingService(config, create_session_factory(engine))
+
     bot = Bot(
         token=settings.bot_token.get_secret_value(),
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
     )
-    dispatcher = build_dispatcher(config, settings)
+    dispatcher = build_dispatcher(config, settings, booking_service)
     try:
         me = await bot.get_me()
         logger.info("Starting @%s (salon: %s)", me.username, config.salon.name)
@@ -49,6 +65,7 @@ async def run() -> None:
         await dispatcher.start_polling(bot)
     finally:
         await bot.session.close()
+        await engine.dispose()
         logger.info("Bot stopped")
 
 

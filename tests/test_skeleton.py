@@ -10,17 +10,14 @@ import yaml
 from bot import texts
 from bot.__main__ import build_dispatcher
 from bot.bot_profile import build_commands, build_description, build_short_description
-from bot.config import DEFAULT_CONFIG_PATH, AppConfig, Settings, load_config
+from bot.config import DEFAULT_CONFIG_PATH, AppConfig, Settings
+from bot.services.booking import BookingService
 from bot.views.info import contacts_text, greeting_text, services_text
+from tests.conftest import release_root_router
 
 DESCRIPTION_LIMIT = 512
 SHORT_DESCRIPTION_LIMIT = 120
 MESSAGE_LIMIT = 4096
-
-
-@pytest.fixture
-def config() -> AppConfig:
-    return load_config()
 
 
 @pytest.fixture
@@ -72,10 +69,16 @@ def test_bot_profile_without_demo(config: AppConfig, monkeypatch: pytest.MonkeyP
     assert texts.BOT_DESCRIPTION_DEMO not in build_description(config, settings)
 
 
-def test_dispatcher_builds(config: AppConfig, settings: Settings) -> None:
-    dispatcher = build_dispatcher(config, settings)
-    assert dispatcher["config"] is config
-    assert dispatcher["settings"] is settings
+def test_dispatcher_builds(
+    config: AppConfig, settings: Settings, booking_service: BookingService
+) -> None:
+    dispatcher = build_dispatcher(config, settings, booking_service)
+    try:
+        assert dispatcher["config"] is config
+        assert dispatcher["settings"] is settings
+        assert dispatcher["booking_service"] is booking_service
+    finally:
+        release_root_router(dispatcher)
 
 
 def test_yaml_times_are_quoted() -> None:
