@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 from PIL import Image, ImageDraw
@@ -34,6 +35,7 @@ PHONE = (720, 1480)
 SHEET = (1600, 900)
 WIDE_SHOTS = ("05-sheet-records.png", "06-summary-chart.png")
 DOCS_ONLY = ("04b-confirmed.png",)  # used by a portfolio image, not shown in the main README
+LATER = ("demo.gif",)  # not recorded yet: the main README may show it once the file exists
 
 
 def placeholder(path: Path, size: tuple[int, int]) -> None:
@@ -98,8 +100,17 @@ def test_readmes_list_every_screenshot() -> None:
     readme = (PROJECT_ROOT / "README.md").read_text(encoding="utf-8")
     docs = (PROJECT_ROOT / "docs" / "README.md").read_text(encoding="utf-8")
     for name in SCREENSHOTS:
-        assert (f"docs/{name}" in readme) is (name not in DOCS_ONLY), name
+        if name not in LATER:
+            assert (f"docs/{name}" in readme) is (name not in DOCS_ONLY), name
         assert f"`{name}`" in docs, name
+
+
+def test_every_image_in_the_readme_exists() -> None:
+    readme = (PROJECT_ROOT / "README.md").read_text(encoding="utf-8")
+    images = re.findall(r"!\[[^\]]*\]\(([^)]+)\)", readme)
+    assert images, "the README shows no images"
+    missing = [path for path in images if not (PROJECT_ROOT / path).is_file()]
+    assert missing == []
 
 
 def test_admin_slide_shows_two_phone_screens_side_by_side() -> None:
