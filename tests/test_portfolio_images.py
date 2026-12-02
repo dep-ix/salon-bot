@@ -7,13 +7,22 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 from bot.config import PROJECT_ROOT
-from scripts.make_portfolio_images import SIZE, SLIDES, build, cascade_boxes, fit_sizes, is_wide
+from scripts.make_portfolio_images import (
+    SIZE,
+    SLIDES,
+    build,
+    cascade_boxes,
+    fit_sizes,
+    is_wide,
+    row_boxes,
+)
 
 SCREENSHOTS = (
     "01-start.png",
     "02-time-slots.png",
     "03-confirm.png",
     "04-admin-card.png",
+    "04b-confirmed.png",
     "05-sheet-records.png",
     "06-summary-chart.png",
     "07-stats.png",
@@ -24,6 +33,7 @@ SCREENSHOTS = (
 PHONE = (720, 1480)
 SHEET = (1600, 900)
 WIDE_SHOTS = ("05-sheet-records.png", "06-summary-chart.png")
+DOCS_ONLY = ("04b-confirmed.png",)  # used by a portfolio image, not shown in the main README
 
 
 def placeholder(path: Path, size: tuple[int, int]) -> None:
@@ -88,5 +98,13 @@ def test_readmes_list_every_screenshot() -> None:
     readme = (PROJECT_ROOT / "README.md").read_text(encoding="utf-8")
     docs = (PROJECT_ROOT / "docs" / "README.md").read_text(encoding="utf-8")
     for name in SCREENSHOTS:
-        assert f"docs/{name}" in readme, name
+        assert (f"docs/{name}" in readme) is (name not in DOCS_ONLY), name
         assert f"`{name}`" in docs, name
+
+
+def test_admin_slide_shows_two_phone_screens_side_by_side() -> None:
+    slide = next(s for s in SLIDES if s.file_name == "02-admin-confirms.png")
+    assert slide.screenshots == ("04-admin-card.png", "04b-confirmed.png")
+    left, right = row_boxes([PHONE, PHONE], (1152, 520))
+    assert left[0] + left[2] < right[0]  # no overlap
+    assert left[1] == right[1] and left[3] == right[3] == 520

@@ -52,7 +52,11 @@ SLIDES = (
         "Клиент записывается сам за 30 секунд",
         ("01-start.png", "02-time-slots.png", "03-confirm.png"),
     ),
-    Slide("02-admin-confirms.png", "Администратор подтверждает в один клик", ("04-admin-card.png",)),
+    Slide(
+        "02-admin-confirms.png",
+        "Администратор подтверждает в один клик",
+        ("04-admin-card.png", "04b-confirmed.png"),  # the group card, then the client's chat
+    ),
     Slide(
         "03-google-sheet.png",
         "Все записи сразу в Google Таблице",
