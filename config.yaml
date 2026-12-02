@@ -36,6 +36,21 @@ reviews:
 assets:
   banner: "assets/banner.png"
 
+google_sheets:
+  locale: "ru_RU"               # number and date display in the spreadsheet
+  retry_interval_seconds: 60    # how often failed rows are sent again
+  request_timeout_seconds: 20   # one request to Google
+  batch_size: 100               # rows sent in one request
+  colors:
+    header: "#6E5A9E"           # brand lavender
+    header_text: "#FFFFFF"
+    status:
+      new: "#FFF2CC"            # yellow
+      confirmed: "#D9EAD3"      # green
+      rejected: "#EFEFEF"       # grey
+      cancelled: "#EFEFEF"      # grey
+      no_show: "#F4CCCC"        # red
+
 logging:
   level: "INFO"
   file: "logs/bot.log"

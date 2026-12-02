@@ -14,6 +14,7 @@ NAME_COLUMN_LENGTH = 64
 PHONE_COLUMN_LENGTH = 16
 STATUS_COLUMN_LENGTH = 16
 ID_COLUMN_LENGTH = 32
+ERROR_COLUMN_LENGTH = 255
 
 
 class UTCDateTime(TypeDecorator[datetime]):
@@ -109,3 +110,21 @@ class BlockedTime(Base):
     ends_at: Mapped[datetime] = mapped_column(UTCDateTime)
     reason: Mapped[str | None] = mapped_column(String(NAME_COLUMN_LENGTH))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime)
+
+
+class SheetSyncTask(Base):
+    """A booking whose row in Google Sheets must be written (outbox pattern).
+
+    It is added in the same transaction as the booking change, so a change is never lost.
+    `revision` grows on every new change: a sync only removes the revision it sent.
+    """
+
+    __tablename__ = "sheet_sync_queue"
+
+    booking_id: Mapped[int] = mapped_column(
+        ForeignKey("bookings.id", ondelete="CASCADE"), primary_key=True
+    )
+    revision: Mapped[int] = mapped_column(default=1)
+    attempts: Mapped[int] = mapped_column(default=0)
+    last_error: Mapped[str | None] = mapped_column(String(ERROR_COLUMN_LENGTH))
+    queued_at: Mapped[datetime] = mapped_column(UTCDateTime)

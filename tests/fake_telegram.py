@@ -49,6 +49,7 @@ class FakeSession(BaseSession):
     ) -> Any:
         self.calls.append(method)
         if isinstance(method, SendMessage | SendPhoto):
+            assert method.chat_id is not None
             chat_id = int(method.chat_id)
             chat_type = "private" if chat_id > 0 else GROUP_CHAT_TYPE
             message = Message(

@@ -112,6 +112,7 @@ async def test_first_booking_end_to_end(env: Env) -> None:
 
     # New client: no saved contact -> name step with the profile-name button.
     assert "Как к вам обращаться" in env.session.last_screen()
+    assert "Мастер: " in env.session.last_screen()  # the summary above each step
     assert ("Анна", bk(BookingAction.PROFILE_NAME)) in env.session.last_buttons()
 
     typed = await env.tg.text(CLIENT, "Анна")

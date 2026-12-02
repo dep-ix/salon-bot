@@ -22,11 +22,15 @@ from pydantic import (
 )
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
+from bot.db.models import BookingStatus
+
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CONFIG_PATH = PROJECT_ROOT / "config.yaml"
 DEFAULT_ENV_PATH = PROJECT_ROOT / ".env"
 
 _HHMM = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
+_HEX_COLOR = re.compile(r"^#[0-9A-Fa-f]{6}$")
+_SPREADSHEET_URL_ID = re.compile(r"/spreadsheets/d/([A-Za-z0-9_-]+)")
 
 
 def _parse_hhmm(value: Any) -> time:
@@ -158,6 +162,34 @@ class LoggingConfig(_Strict):
     backup_count: int = Field(ge=0)
 
 
+HexColor = Annotated[str, Field(pattern=_HEX_COLOR.pattern)]
+
+
+class SheetColors(_Strict):
+    header: HexColor
+    header_text: HexColor
+    status: dict[str, HexColor]
+
+    @field_validator("status")
+    @classmethod
+    def _check_statuses(cls, value: dict[str, str]) -> dict[str, str]:
+        missing = {s.value for s in BookingStatus} - value.keys()
+        unknown = value.keys() - {s.value for s in BookingStatus}
+        if missing or unknown:
+            raise ValueError(
+                f"status colors: missing {sorted(missing)}, unknown {sorted(unknown)}"
+            )
+        return value
+
+
+class GoogleSheetsConfig(_Strict):
+    locale: str = Field(min_length=2)
+    retry_interval_seconds: int = Field(gt=0)
+    request_timeout_seconds: int = Field(gt=0)
+    batch_size: int = Field(gt=0)
+    colors: SheetColors
+
+
 class Category(_Strict):
     id: str
     title: str
@@ -194,6 +226,7 @@ class AppConfig(_Strict):
     reviews: Reviews
     assets: Assets
     logging: LoggingConfig
+    google_sheets: GoogleSheetsConfig
     categories: list[Category] = Field(min_length=1)
     services: list[Service] = Field(min_length=1)
     masters: list[Master] = Field(min_length=1)
@@ -258,6 +291,14 @@ def _split_ids(value: Any) -> Any:
     return value
 
 
+def _spreadsheet_id(value: Any) -> Any:
+    """Accepts a bare ID or the full spreadsheet URL copied from the browser."""
+    if isinstance(value, str):
+        match = _SPREADSHEET_URL_ID.search(value)
+        return match.group(1) if match else value.strip()
+    return value
+
+
 def _empty_to_none(value: Any) -> Any:
     if isinstance(value, str) and not value.strip():
         return None
@@ -277,11 +318,16 @@ class Settings(BaseSettings):
     )
     admin_chat_id: Annotated[int | None, BeforeValidator(_empty_to_none)] = None
     google_credentials_file: Path = Path("credentials.json")
-    spreadsheet_id: str = ""
+    spreadsheet_id: Annotated[str, BeforeValidator(_spreadsheet_id)] = ""
     demo_mode: bool = True
 
     def is_admin(self, user_id: int) -> bool:
         return user_id in self.admin_ids
+
+    @property
+    def credentials_path(self) -> Path:
+        path = self.google_credentials_file
+        return path if path.is_absolute() else PROJECT_ROOT / path
 
 
 def load_config(path: Path = DEFAULT_CONFIG_PATH) -> AppConfig:

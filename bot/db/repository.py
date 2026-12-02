@@ -6,10 +6,19 @@ from collections import defaultdict
 from collections.abc import Collection
 from datetime import datetime
 
-from sqlalchemy import func, select, update
+from sqlalchemy import and_, delete, func, or_, select, update
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bot.db.models import BLOCKING_STATUSES, BlockedTime, Booking, BookingStatus, Client
+from bot.db.models import (
+    BLOCKING_STATUSES,
+    ERROR_COLUMN_LENGTH,
+    BlockedTime,
+    Booking,
+    BookingStatus,
+    Client,
+    SheetSyncTask,
+)
 from bot.services.slots import Interval
 
 
@@ -100,3 +109,64 @@ async def set_admin_message_id(session: AsyncSession, booking_id: int, message_i
     await session.execute(
         update(Booking).where(Booking.id == booking_id).values(admin_message_id=message_id)
     )
+
+
+# --- Google Sheets sync queue ---
+
+
+async def enqueue_sheet_sync(session: AsyncSession, booking_id: int, now: datetime) -> None:
+    """Adds the booking to the queue, or bumps its revision if it is already queued."""
+    statement = sqlite_insert(SheetSyncTask).values(booking_id=booking_id, queued_at=now)
+    await session.execute(
+        statement.on_conflict_do_update(
+            index_elements=[SheetSyncTask.booking_id],
+            set_={"revision": SheetSyncTask.revision + 1, "queued_at": now},
+        )
+    )
+
+
+async def enqueue_all_bookings(session: AsyncSession, now: datetime) -> int:
+    """Queues every booking (used when the sheet is created from scratch)."""
+    booking_ids = list(await session.scalars(select(Booking.id).order_by(Booking.id)))
+    for booking_id in booking_ids:
+        await enqueue_sheet_sync(session, booking_id, now)
+    return len(booking_ids)
+
+
+async def pending_sheet_syncs(session: AsyncSession, limit: int) -> list[tuple[Booking, int]]:
+    """The oldest queued bookings with the queued revision."""
+    rows = await session.execute(
+        select(Booking, SheetSyncTask.revision)
+        .join(SheetSyncTask, SheetSyncTask.booking_id == Booking.id)
+        .order_by(SheetSyncTask.queued_at, SheetSyncTask.booking_id)
+        .limit(limit)
+    )
+    return [(booking, revision) for booking, revision in rows]
+
+
+async def finish_sheet_syncs(session: AsyncSession, sent: dict[int, int]) -> None:
+    """Removes queue rows that were sent, unless the booking changed again meanwhile."""
+    if not sent:
+        return
+    await session.execute(
+        delete(SheetSyncTask).where(
+            or_(
+                *(
+                    and_(SheetSyncTask.booking_id == booking_id, SheetSyncTask.revision == revision)
+                    for booking_id, revision in sent.items()
+                )
+            )
+        )
+    )
+
+
+async def fail_sheet_syncs(session: AsyncSession, booking_ids: Collection[int], error: str) -> None:
+    await session.execute(
+        update(SheetSyncTask)
+        .where(SheetSyncTask.booking_id.in_(booking_ids))
+        .values(attempts=SheetSyncTask.attempts + 1, last_error=error[:ERROR_COLUMN_LENGTH])
+    )
+
+
+async def sheet_sync_queue_size(session: AsyncSession) -> int:
+    return await session.scalar(select(func.count()).select_from(SheetSyncTask)) or 0

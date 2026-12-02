@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import sys
+from contextlib import suppress
 
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
@@ -19,6 +20,7 @@ from bot.handlers import build_root_router
 from bot.handlers.errors import on_error
 from bot.logging_setup import setup_logging
 from bot.services.booking import BookingService
+from bot.services.sheets.sync import build_sheet_sync
 
 logger = logging.getLogger("bot")
 
@@ -51,19 +53,28 @@ async def run() -> None:
 
     engine = create_engine(config.database.file_path)
     await init_db(engine)
-    booking_service = BookingService(config, create_session_factory(engine))
+    sessions = create_session_factory(engine)
+    sheet_sync = build_sheet_sync(config, settings, sessions)
+    booking_service = BookingService(
+        config, sessions, on_change=sheet_sync.wake if sheet_sync else None
+    )
 
     bot = Bot(
         token=settings.bot_token.get_secret_value(),
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
     )
     dispatcher = build_dispatcher(config, settings, booking_service)
+    sync_task = asyncio.create_task(sheet_sync.run()) if sheet_sync else None
     try:
         me = await bot.get_me()
         logger.info("Starting @%s (salon: %s)", me.username, config.salon.name)
         await setup_bot_profile(bot, config, settings)
         await dispatcher.start_polling(bot)
     finally:
+        if sync_task is not None:
+            sync_task.cancel()
+            with suppress(asyncio.CancelledError):
+                await sync_task
         await bot.session.close()
         await engine.dispose()
         logger.info("Bot stopped")

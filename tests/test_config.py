@@ -107,3 +107,17 @@ def test_settings_parse_negative_group_id(monkeypatch: pytest.MonkeyPatch) -> No
     settings = Settings(_env_file=None)  # type: ignore[call-arg]
     assert settings.admin_ids == [111]
     assert settings.admin_chat_id == -1001234567890
+
+
+def test_bad_sheet_color_is_rejected(raw_config: dict[str, Any]) -> None:
+    raw = copy.deepcopy(raw_config)
+    raw["google_sheets"]["colors"]["header"] = "lavender"
+    with pytest.raises(ValidationError, match="google_sheets.colors.header"):
+        AppConfig.model_validate(raw)
+
+
+def test_every_status_needs_a_sheet_color(raw_config: dict[str, Any]) -> None:
+    raw = copy.deepcopy(raw_config)
+    del raw["google_sheets"]["colors"]["status"]["no_show"]
+    with pytest.raises(ValidationError, match=r"missing \['no_show'\]"):
+        AppConfig.model_validate(raw)

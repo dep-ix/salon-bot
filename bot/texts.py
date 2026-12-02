@@ -182,6 +182,45 @@ CLIENT_REJECTED: Final = (
 
 CHAT_ID: Final = "ID этого чата: <code>{chat_id}</code>"
 
+# --- Google Sheets (seen by the salon owner) ---
+
+SHEET_BOOKINGS: Final = "Записи"
+SHEET_SUMMARY: Final = "Сводка"
+SHEET_COLUMNS: Final = (
+    "№",
+    "Создана",
+    "Клиент",
+    "Телефон",
+    "Услуга",
+    "Мастер",
+    "Дата",
+    "Время",
+    "Цена",
+    "Статус",
+    "Оценка",
+    "Комментарий",
+)
+# Keys are BookingStatus values.
+SHEET_STATUSES: Final = {
+    "new": "Новая",
+    "confirmed": "Подтверждена",
+    "rejected": "Отклонена",
+    "cancelled": "Отменена",
+    "no_show": "Неявка",
+}
+
+SHEET_SUMMARY_TITLE: Final = "Сводка по записям"
+SHEET_SUMMARY_NOTE: Final = (
+    "Считается автоматически по листу «Записи». "
+    "Учитываются записи со статусами «Новая» и «Подтверждена»."
+)
+SHEET_SUMMARY_TODAY: Final = "Сегодня"
+SHEET_SUMMARY_WEEK: Final = "Неделя"
+SHEET_SUMMARY_BOOKINGS_TODAY: Final = "Записей сегодня"
+SHEET_SUMMARY_BOOKINGS_WEEK: Final = "Записей на этой неделе"
+SHEET_SUMMARY_REVENUE_WEEK: Final = "Выручка за неделю"
+SHEET_SUMMARY_MASTER: Final = "Мастер"
+
 # --- Errors ---
 
 ERROR_GENERIC: Final = "Что-то пошло не так, попробуйте ещё раз."

@@ -27,6 +27,7 @@ from bot.services.slots import (
 logger = logging.getLogger(__name__)
 
 Clock = Callable[[], datetime]
+ChangeListener = Callable[[], None]
 
 
 class SlotTakenError(Exception):
@@ -71,11 +72,14 @@ class BookingService:
         config: AppConfig,
         sessions: async_sessionmaker[AsyncSession],
         clock: Clock | None = None,
+        on_change: ChangeListener | None = None,
     ) -> None:
         self._config = config
         self._sessions = sessions
         self._tz = config.locale.tz
         self._clock = clock or (lambda: datetime.now(self._tz))
+        # Called after a booking change is committed (wakes the Google Sheets sync).
+        self._on_change = on_change or (lambda: None)
         # One process => one lock is enough to make "check slot + insert" atomic.
         self._lock = asyncio.Lock()
 
@@ -153,7 +157,9 @@ class BookingService:
             )
             session.add(booking)
             await session.flush()
+            await repo.enqueue_sheet_sync(session, booking.id, now)
         logger.info("Booking #%s created (master=%s)", booking.id, master.id)
+        self._on_change()
         return booking
 
     async def get(self, booking_id: int) -> Booking | None:
@@ -163,6 +169,7 @@ class BookingService:
     async def decide(self, booking_id: int, *, confirm: bool, admin_name: str) -> Booking | None:
         """Admin confirms or rejects a new booking. None if it was already decided."""
         new_status = BookingStatus.CONFIRMED if confirm else BookingStatus.REJECTED
+        now = self.now()
         async with self._sessions() as session, session.begin():
             changed = await repo.change_status(
                 session,
@@ -170,11 +177,14 @@ class BookingService:
                 expected=BookingStatus.NEW,
                 new=new_status,
                 changed_by=admin_name,
-                now=self.now(),
+                now=now,
             )
+            if changed:
+                await repo.enqueue_sheet_sync(session, booking_id, now)
         if not changed:
             return None
         logger.info("Booking #%s -> %s", booking_id, new_status.value)
+        self._on_change()
         return await self.get(booking_id)
 
     async def set_admin_message(self, booking_id: int, message_id: int) -> None:
