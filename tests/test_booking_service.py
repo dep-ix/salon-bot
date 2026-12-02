@@ -23,7 +23,7 @@ TUESDAY = date(2026, 12, 8)
 WEDNESDAY = date(2026, 12, 9)
 SATURDAY = date(2026, 12, 12)
 SUNDAY = date(2026, 12, 13)
-PHONE = "+79991234567"
+PHONE = "+79990004567"
 
 
 def moment(config: AppConfig, day: date, hhmm: str) -> datetime:

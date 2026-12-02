@@ -202,7 +202,7 @@ Share = Annotated[float, Field(ge=0, le=1)]
 
 
 class DemoSeed(_Strict):
-    """Fictional data for /demo_reset and scripts/seed_demo.py."""
+    """Fictional data for /demo_reset and scripts/seed_demo.py, and demo button limits."""
 
     random_seed: int
     past_days: int = Field(gt=0)
@@ -211,6 +211,7 @@ class DemoSeed(_Strict):
     past_occupancy: Share
     rated_share: Share
     unmarked_yesterday: int = Field(ge=0)
+    show_button_cooldown_seconds: int = Field(ge=0)
 
     @model_validator(mode="after")
     def _check_range(self) -> Self:

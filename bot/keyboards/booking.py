@@ -17,6 +17,7 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from bot import texts
 from bot.config import Category, Master, Service
+from bot.keyboards.demo_show import demo_show_rows
 from bot.keyboards.layout import columns_for
 from bot.services.booking import DayAvailability, DayStatus
 from bot.services.draft import ANY_MASTER
@@ -209,16 +210,17 @@ def admin_card_keyboard(booking_id: int) -> InlineKeyboardMarkup:
 
 
 def demo_card_keyboard(booking_id: int) -> InlineKeyboardMarkup:
-    builder = InlineKeyboardBuilder()
-    builder.button(
-        text=texts.BTN_ADMIN_CONFIRM,
-        callback_data=DemoCardCallback(action=AdminAction.CONFIRM, booking_id=booking_id),
-    )
-    builder.button(
-        text=texts.BTN_ADMIN_REJECT,
-        callback_data=DemoCardCallback(action=AdminAction.REJECT, booking_id=booking_id),
-    )
-    return builder.as_markup()
+    """✅/❌ for the visitor's own booking, then the demo «Показать ...» buttons."""
+    decide = [
+        InlineKeyboardButton(
+            text=label, callback_data=DemoCardCallback(action=action, booking_id=booking_id).pack()
+        )
+        for label, action in (
+            (texts.BTN_ADMIN_CONFIRM, AdminAction.CONFIRM),
+            (texts.BTN_ADMIN_REJECT, AdminAction.REJECT),
+        )
+    ]
+    return InlineKeyboardMarkup(inline_keyboard=[decide, *demo_show_rows(booking_id)])
 
 
 def parse_slot_value(value: str) -> datetime:

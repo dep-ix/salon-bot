@@ -11,12 +11,12 @@ from bot.utils.contacts import format_phone, mask_phone, normalize_name, normali
         ("8 777 123 45 67", "+77771234567"),
         ("+7 (777) 123-45-67", "+77771234567"),
         ("777 123 45 67", "+77771234567"),
-        ("89991234567", "+79991234567"),
-        ("+79991234567", "+79991234567"),
-        ("79991234567", "+79991234567"),  # what Telegram sends in a shared contact
-        ("8(999)123-45-67", "+79991234567"),
-        ("  +7 999 123 45 67  ", "+79991234567"),
-        ("+7.999.123.45.67", "+79991234567"),
+        ("89990004567", "+79990004567"),
+        ("+79990004567", "+79990004567"),
+        ("79990004567", "+79990004567"),  # what Telegram sends in a shared contact
+        ("8(999)000-45-67", "+79990004567"),
+        ("  +7 999 000 45 67  ", "+79990004567"),
+        ("+7.999.000.45.67", "+79990004567"),
     ],
 )
 def test_normalize_valid(raw: str, expected: str) -> None:
@@ -30,13 +30,13 @@ def test_normalize_valid(raw: str, expected: str) -> None:
         "abc",
         "12345",
         "+1 555 123 4567",  # not +7
-        "+8 999 123 45 67",
+        "+8 999 000 45 67",
         "8-9OO-123-45-67",  # letters O instead of zeros
-        "999123456789",
-        "+7 999 123 45 6",
-        "7+9991234567",
-        "++79991234567",
-        "+7 999 123 45 67 доб. 1",
+        "999000456789",
+        "+7 999 000 45 6",
+        "7+9990004567",
+        "++79990004567",
+        "+7 999 000 45 67 доб. 1",
     ],
 )
 def test_normalize_invalid(raw: str) -> None:
@@ -44,11 +44,11 @@ def test_normalize_invalid(raw: str) -> None:
 
 
 def test_mask_phone_matches_spec_example() -> None:
-    assert mask_phone("+79991234567") == "+7 9** ***-45-67"
+    assert mask_phone("+79990004567") == "+7 9** ***-45-67"
 
 
 def test_format_phone() -> None:
-    assert format_phone("+79991234567") == "+7 999 123-45-67"
+    assert format_phone("+79990004567") == "+7 999 000-45-67"
 
 
 @pytest.mark.parametrize(

@@ -17,6 +17,7 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from bot import texts
 from bot.db.models import Booking
 from bot.keyboards.main_menu import MenuAction, MenuCallback
+from bot.keyboards.demo_show import demo_show_rows
 from bot.keyboards.layout import fit_words
 from bot.services.booking import DayAvailability, DayStatus
 from bot.utils.formatting import format_date_short, format_time
@@ -92,7 +93,7 @@ def my_list_keyboard(bookings: Sequence[Booking], tz: ZoneInfo) -> InlineKeyboar
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def my_card_keyboard(booking_id: int, *, can_change: bool) -> InlineKeyboardMarkup:
+def my_card_keyboard(booking_id: int, *, can_change: bool, demo: bool = False) -> InlineKeyboardMarkup:
     rows = []
     if can_change:
         rows.append(
@@ -101,6 +102,8 @@ def my_card_keyboard(booking_id: int, *, can_change: bool) -> InlineKeyboardMark
                 _button(texts.BTN_CANCEL_BOOKING, MyAction.CANCEL, booking_id),
             ]
         )
+    if demo:  # for every user in DEMO_MODE, admins included
+        rows.extend(demo_show_rows(booking_id))
     rows.append([_button(texts.BTN_BACK, MyAction.LIST)])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 

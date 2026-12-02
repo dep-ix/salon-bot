@@ -11,6 +11,7 @@ from bot.handlers.admin import demo as admin_demo
 from bot.handlers.client import booking, menu, my_bookings, reviews, start
 from bot.handlers.demo import card as demo_card
 from bot.handlers.demo import panel as demo_panel
+from bot.handlers.demo import show as demo_show
 
 
 @cache
@@ -21,6 +22,7 @@ def build_root_router() -> Router:
         chatid.router,
         booking_actions.router,
         demo_card.router,  # ✅/❌ on a demo visitor's copy of the admin card
+        demo_show.router,  # «Показать напоминание / запрос отзыва»
         panel.router,
         block_time.router,
         admin_demo.router,

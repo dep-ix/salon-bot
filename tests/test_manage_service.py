@@ -39,7 +39,7 @@ async def book(
         BookingRequest(
             telegram_id=user,
             client_name="Мария",
-            client_phone="+79991234567",
+            client_phone="+79990004567",
             service_id="manicure",
             master_id="dina",
             starts_at=moment(config, day, hhmm),

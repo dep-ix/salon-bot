@@ -6,6 +6,7 @@ import asyncio
 import logging
 import sys
 from contextlib import suppress
+from datetime import timedelta
 
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
@@ -21,6 +22,7 @@ from bot.handlers.errors import on_error
 from bot.logging_setup import setup_logging
 from bot.services.admin import AdminService
 from bot.services.booking import BookingService
+from bot.services.demo import PressLimiter
 from bot.services import reminders as reminder_jobs
 from bot.services import reviews as review_jobs
 from bot.services.reminders import ReminderWorker
@@ -46,6 +48,7 @@ def build_dispatcher(
         booking_service=booking_service,
         admin_service=AdminService(booking_service),
         sheet_sync=sheet_sync,
+        demo_limiter=PressLimiter(timedelta(seconds=config.demo.show_button_cooldown_seconds)),
     )
     dispatcher.errors.register(on_error)
     dispatcher.include_router(build_root_router())

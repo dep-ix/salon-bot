@@ -19,8 +19,9 @@ from aiogram.types import InlineKeyboardMarkup
 
 from bot import texts
 from bot.config import AppConfig, Settings
-from bot.db.models import Booking
+from bot.db.models import NOT_RATABLE_STATUSES, Booking
 from bot.keyboards.booking import admin_card_keyboard, demo_card_keyboard
+from bot.keyboards.demo_show import demo_show_keyboard
 from bot.keyboards.main_menu import book_again_keyboard, next_steps_keyboard
 from bot.keyboards.manage import reminder_keyboard
 from bot.keyboards.reviews import rating_keyboard
@@ -85,10 +86,12 @@ async def close_admin_card(
     await _edit_quietly(bot, settings.admin_chat_id, message_id, text)
 
 
-async def _edit_quietly(bot: Bot, chat_id: int, message_id: int, text: str) -> None:
+async def _edit_quietly(
+    bot: Bot, chat_id: int, message_id: int, text: str, markup: InlineKeyboardMarkup | None = None
+) -> None:
     try:
         await bot.edit_message_text(
-            text=text, chat_id=chat_id, message_id=message_id, reply_markup=None
+            text=text, chat_id=chat_id, message_id=message_id, reply_markup=markup
         )
     except TelegramAPIError as exc:
         logger.warning("Could not update card %s: %s", message_id, exc)
@@ -115,11 +118,16 @@ async def send_demo_card(bot: Bot, config: AppConfig, booking: Booking) -> int |
 async def close_demo_card(
     bot: Bot, booking: Booking, message_id: int | None, card_text: str
 ) -> None:
-    """The demo copy follows the real card: same text, no buttons."""
+    """The demo copy follows the real card: same text, no ✅/❌.
+
+    While the booking is active it keeps «Показать напоминание / запрос отзыва».
+    """
     if message_id is None:
         return
     text = demo_copy_text(texts.DEMO_CARD_HEADER, card_text)
-    await _edit_quietly(bot, booking.client.telegram_id, message_id, text)
+    active = booking.status not in NOT_RATABLE_STATUSES
+    markup = demo_show_keyboard(booking.id) if active else None
+    await _edit_quietly(bot, booking.client.telegram_id, message_id, text, markup)
 
 
 async def close_cards(

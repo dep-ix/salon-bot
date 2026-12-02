@@ -71,25 +71,25 @@ async def _booking_or_list(
 
 
 async def _show_card(
-    callback: CallbackQuery, booking_service: BookingService, booking: Booking
+    callback: CallbackQuery, booking_service: BookingService, booking: Booking, *, demo: bool
 ) -> None:
     can_change = booking_service.can_change(booking)
     await show_screen(
         callback,
         views.my_card_text(booking, booking_service.config, can_change=can_change),
-        kb.my_card_keyboard(booking.id, can_change=can_change),
+        kb.my_card_keyboard(booking.id, can_change=can_change, demo=demo),
     )
 
 
 async def _changeable(
-    callback: CallbackQuery, booking_service: BookingService, booking_id: int
+    callback: CallbackQuery, booking_service: BookingService, booking_id: int, *, demo: bool
 ) -> Booking | None:
     """The booking, if it can still be moved or cancelled; otherwise shows why."""
     booking = await _booking_or_list(callback, booking_service, booking_id)
     if booking is None:
         return None
     if not booking_service.can_change(booking):
-        await _show_card(callback, booking_service, booking)
+        await _show_card(callback, booking_service, booking, demo=demo)
         await callback.answer()
         return None
     return booking
@@ -97,12 +97,15 @@ async def _changeable(
 
 @router.callback_query(MyCallback.filter(F.action == MyAction.OPEN))
 async def open_booking(
-    callback: CallbackQuery, callback_data: MyCallback, booking_service: BookingService
+    callback: CallbackQuery,
+    callback_data: MyCallback,
+    settings: Settings,
+    booking_service: BookingService,
 ) -> None:
     booking = await _booking_or_list(callback, booking_service, callback_data.booking_id)
     if booking is None:
         return
-    await _show_card(callback, booking_service, booking)
+    await _show_card(callback, booking_service, booking, demo=settings.demo_mode)
     await callback.answer()
 
 
@@ -111,9 +114,12 @@ async def open_booking(
 
 @router.callback_query(MyCallback.filter(F.action == MyAction.MOVE))
 async def move_choose_date(
-    callback: CallbackQuery, callback_data: MyCallback, booking_service: BookingService
+    callback: CallbackQuery,
+    callback_data: MyCallback,
+    settings: Settings,
+    booking_service: BookingService,
 ) -> None:
-    booking = await _changeable(callback, booking_service, callback_data.booking_id)
+    booking = await _changeable(callback, booking_service, callback_data.booking_id, demo=settings.demo_mode)
     if booking is None:
         return
     days = await booking_service.move_days(booking)
@@ -148,9 +154,12 @@ async def _show_times(
 
 @router.callback_query(MyCallback.filter(F.action == MyAction.MOVE_DAY))
 async def move_choose_time(
-    callback: CallbackQuery, callback_data: MyCallback, booking_service: BookingService
+    callback: CallbackQuery,
+    callback_data: MyCallback,
+    settings: Settings,
+    booking_service: BookingService,
 ) -> None:
-    booking = await _changeable(callback, booking_service, callback_data.booking_id)
+    booking = await _changeable(callback, booking_service, callback_data.booking_id, demo=settings.demo_mode)
     if booking is None:
         return
     await _show_times(callback, booking_service, booking, callback_data.value)
@@ -159,9 +168,12 @@ async def move_choose_time(
 
 @router.callback_query(MyCallback.filter(F.action == MyAction.MOVE_TIME))
 async def move_confirm(
-    callback: CallbackQuery, callback_data: MyCallback, booking_service: BookingService
+    callback: CallbackQuery,
+    callback_data: MyCallback,
+    settings: Settings,
+    booking_service: BookingService,
 ) -> None:
-    booking = await _changeable(callback, booking_service, callback_data.booking_id)
+    booking = await _changeable(callback, booking_service, callback_data.booking_id, demo=settings.demo_mode)
     if booking is None:
         return
     config = booking_service.config
@@ -192,7 +204,7 @@ async def move_save(
         await _booking_or_list(callback, booking_service, callback_data.booking_id)
         return
     except TooLateToChangeError:
-        await _changeable(callback, booking_service, callback_data.booking_id)
+        await _changeable(callback, booking_service, callback_data.booking_id, demo=settings.demo_mode)
         return
     except SlotTakenError:
         booking = await _booking_or_list(callback, booking_service, callback_data.booking_id)
@@ -216,9 +228,12 @@ async def move_save(
 
 @router.callback_query(MyCallback.filter(F.action == MyAction.CANCEL))
 async def cancel_ask(
-    callback: CallbackQuery, callback_data: MyCallback, booking_service: BookingService
+    callback: CallbackQuery,
+    callback_data: MyCallback,
+    settings: Settings,
+    booking_service: BookingService,
 ) -> None:
-    booking = await _changeable(callback, booking_service, callback_data.booking_id)
+    booking = await _changeable(callback, booking_service, callback_data.booking_id, demo=settings.demo_mode)
     if booking is None:
         return
     await show_screen(
@@ -244,7 +259,7 @@ async def cancel_save(
         await _booking_or_list(callback, booking_service, callback_data.booking_id)
         return
     except TooLateToChangeError:
-        await _changeable(callback, booking_service, callback_data.booking_id)
+        await _changeable(callback, booking_service, callback_data.booking_id, demo=settings.demo_mode)
         return
     await show_screen(callback, views.cancelled_text(booking, config), kb.cancelled_keyboard())
     await callback.answer()

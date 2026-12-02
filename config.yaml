@@ -57,6 +57,7 @@ demo:
   past_occupancy: 0.65
   rated_share: 0.7              # share of past visits with a rating
   unmarked_yesterday: 3         # yesterday's visits left without «Пришёл / Не пришёл»
+  show_button_cooldown_seconds: 10  # «Показать напоминание / запрос отзыва»: one press per booking
 
 assets:
   banner: "assets/banner.png"   # /start picture, made by scripts/make_banner.py

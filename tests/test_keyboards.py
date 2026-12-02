@@ -13,6 +13,7 @@ from bot.db.models import BlockedTime, Booking, BookingStatus
 from bot.keyboards import admin as admin_kb
 from bot.keyboards import booking as booking_kb
 from bot.keyboards import demo as demo_kb
+from bot.keyboards import demo_show as demo_show_kb
 from bot.keyboards import main_menu as menu_kb
 from bot.keyboards import manage as manage_kb
 from bot.keyboards import reviews as reviews_kb
@@ -74,7 +75,9 @@ def all_keyboards(config: AppConfig) -> Iterator[tuple[str, InlineKeyboardMarkup
 
     yield "my list", manage_kb.my_list_keyboard(bookings, tz)
     for can_change in (True, False):
-        yield "my card", manage_kb.my_card_keyboard(1, can_change=can_change)
+        for demo in (True, False):
+            yield "my card", manage_kb.my_card_keyboard(1, can_change=can_change, demo=demo)
+    yield "demo show", demo_show_kb.demo_show_keyboard(1)
     yield "move dates", manage_kb.move_dates_keyboard(1, availability)
     yield "move times", manage_kb.move_times_keyboard(1, starts)
     yield "move confirm", manage_kb.move_confirm_keyboard(1, starts[0])

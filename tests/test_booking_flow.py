@@ -36,7 +36,7 @@ ADMIN_CHAT = -100777
 CLIENT = TelegramDriver.user(1, "Анна")
 OTHER_CLIENT = TelegramDriver.user(2, "Олег")
 ADMIN = TelegramDriver.user(500, "Дина")
-PHONE = "+79991234567"
+PHONE = "+79990004567"
 
 
 def bk(action: BookingAction, value: str = "") -> str:
@@ -122,19 +122,19 @@ async def test_first_booking_end_to_end(env: Env) -> None:
     prompt = env.session.of(SendMessage)[-1]
     assert isinstance(prompt.reply_markup, ReplyKeyboardMarkup)
 
-    shared = await env.tg.contact(CLIENT, "79991234567")
+    shared = await env.tg.contact(CLIENT, "79990004567")
     assert shared in env.session.deleted_ids()
     assert env.session.sent[-2].message_id in env.session.deleted_ids()  # prompt removed
     assert any(isinstance(m.reply_markup, ReplyKeyboardRemove) for m in env.session.of(SendMessage))
     screen = env.session.last_screen()
     assert texts.STEP_CONFIRM in screen
-    assert "+7 999 123-45-67" in screen and chosen_time in screen and "2 800 ₽" in screen
+    assert "+7 999 000-45-67" in screen and chosen_time in screen and "2 800 ₽" in screen
 
     await env.tg.press(CLIENT, flow, bk(BookingAction.CONFIRM))
     assert "Запись создана" in env.session.last_screen()
     admin_card = env.session.of(SendMessage)[-1]
     assert int(admin_card.chat_id) == ADMIN_CHAT
-    assert "Новая запись №1" in admin_card.text and "+7 999 123-45-67" in admin_card.text
+    assert "Новая запись №1" in admin_card.text and "+7 999 000-45-67" in admin_card.text
 
     (booking,) = await env.bookings()
     assert booking.status is BookingStatus.NEW
@@ -145,7 +145,7 @@ async def test_double_tap_on_confirm_creates_one_booking(env: Env) -> None:
     flow = await env.start()
     await env.pick_until_time(flow)
     await env.tg.text(CLIENT, "Анна")
-    await env.tg.text(CLIENT, "8 999 123 45 67")
+    await env.tg.text(CLIENT, "8 999 000 45 67")
     await env.tg.press(CLIENT, flow, bk(BookingAction.CONFIRM))
     await env.tg.press(CLIENT, flow, bk(BookingAction.CONFIRM))
     assert await env.count() == 1
@@ -160,7 +160,7 @@ async def test_five_bookings_in_a_row_and_taken_slots_disappear(env: Env) -> Non
         assert chosen not in booked  # a taken slot is never offered again
         if index == 0:
             await env.tg.text(CLIENT, "Анна")
-            await env.tg.text(CLIENT, "+7 999 123-45-67")
+            await env.tg.text(CLIENT, "+7 999 000-45-67")
         else:  # returning client
             assert "Записать на имя Анна, +7 9** ***-45-67?" in env.session.last_screen()
             await env.tg.press(CLIENT, flow, bk(BookingAction.USE_CONTACT))
@@ -180,8 +180,8 @@ async def test_returning_client_can_change_contact(env: Env) -> None:
     await env.pick_until_time(flow)
     await env.tg.press(CLIENT, flow, bk(BookingAction.CHANGE_CONTACT))
     await env.tg.text(CLIENT, "Мария")
-    await env.tg.text(CLIENT, "8 916 000 11 22")
-    assert "Мария, +7 916 000-11-22" in env.session.last_screen()
+    await env.tg.text(CLIENT, "8 999 000 11 22")
+    assert "Мария, +7 999 000-11-22" in env.session.last_screen()
     await env.tg.press(CLIENT, flow, bk(BookingAction.CONFIRM))
     contact = await env.service.saved_contact(CLIENT["id"])
     assert contact is not None and contact.name == "Мария"
@@ -195,7 +195,7 @@ async def test_invalid_phone_asks_again(env: Env) -> None:
     assert texts.PHONE_INVALID in env.session.last_screen()
     await env.tg.text(CLIENT, "abc")
     assert texts.PHONE_INVALID in env.session.last_screen()
-    await env.tg.text(CLIENT, "89991234567")
+    await env.tg.text(CLIENT, "89990004567")
     assert texts.STEP_CONFIRM in env.session.last_screen()
 
 
@@ -219,7 +219,7 @@ async def test_slot_taken_offers_alternatives(env: Env, config: AppConfig) -> No
         BookingRequest(
             telegram_id=OTHER_CLIENT["id"],
             client_name="Олег",
-            client_phone="+79160001122",
+            client_phone="+79990001122",
             service_id="manicure",
             master_id="dina",
             starts_at=chosen_at,

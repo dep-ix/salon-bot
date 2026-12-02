@@ -28,7 +28,7 @@ async def book(booking_service: BookingService, config: AppConfig, hhmm: str, us
         BookingRequest(
             telegram_id=user,
             client_name="Мария",
-            client_phone="+79991234567",
+            client_phone="+79990004567",
             service_id="manicure",
             master_id="dina",
             starts_at=at(TUESDAY, time.fromisoformat(hhmm), config.locale.tz),

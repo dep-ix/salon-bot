@@ -40,13 +40,13 @@ def _national(phone: str) -> str:
 
 
 def format_phone(phone: str) -> str:
-    """+79991234567 -> «+7 999 123-45-67»."""
+    """+79990004567 -> «+7 999 000-45-67»."""
     n = _national(phone)
     return f"+{COUNTRY_CODE} {n[:3]} {n[3:6]}-{n[6:8]}-{n[8:]}"
 
 
 def mask_phone(phone: str) -> str:
-    """+79991234567 -> «+7 9** ***-45-67»."""
+    """+79990004567 -> «+7 9** ***-45-67»."""
     n = _national(phone)
     return f"+{COUNTRY_CODE} {n[0]}** ***-{n[6:8]}-{n[8:]}"
 

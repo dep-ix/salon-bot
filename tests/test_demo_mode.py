@@ -1,10 +1,10 @@
-"""Demo mode: privacy, the demo card, the demo commands."""
+"""Demo mode: privacy, the demo card, the demo commands and buttons."""
 
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
-from datetime import date, time
+from datetime import date, time, timedelta
 from typing import Any
 
 import pytest
@@ -19,11 +19,13 @@ from bot.__main__ import build_dispatcher
 from bot.config import AppConfig, Settings
 from bot.db import repository as repo
 from bot.db.models import Booking, BookingStatus
-from bot.keyboards.booking import AdminAction, DemoCardCallback
+from bot.keyboards.booking import AdminAction, DemoCardCallback, admin_card_keyboard
 from bot.keyboards.demo import DemoAction, DemoCallback, DemoResetCallback
+from bot.keyboards.demo_show import DemoShowCallback, DemoShowKind
 from bot.keyboards.main_menu import MenuAction, MenuCallback
+from bot.keyboards.manage import MyAction, MyCallback
 from bot.services.booking import BookingRequest, BookingService
-from bot.services.demo import send_demo_card_if_needed
+from bot.services.demo import PressLimiter, send_demo_card_if_needed
 from bot.services.notifications import SendResult, send_to_client
 from bot.services.seed import reset_demo_data
 from bot.services.slots import at
@@ -40,6 +42,7 @@ WEDNESDAY = date(2026, 12, 9)
 SCREEN = 4242
 STRANGER_NAME = "Олег Секретов"
 STRANGER_PHONE = "+79990000077"
+SHOW_LABELS = [texts.BTN_DEMO_SHOW_REMINDER, texts.BTN_DEMO_SHOW_REVIEW]
 
 
 @dataclass
@@ -212,6 +215,9 @@ async def test_demo_card_works_only_for_its_client(env: Env) -> None:
     await send_demo_card_if_needed(env.tg.bot, env.config, env.settings, env.service, booking, VISITOR["id"])
     [card] = env.sent_to(VISITOR["id"])
     assert texts.DEMO_CARD_HEADER in card.text and f"№{booking.id}" in card.text
+    assert card.reply_markup is not None
+    labels = [b.text for row in card.reply_markup.inline_keyboard for b in row]
+    assert labels == [texts.BTN_ADMIN_CONFIRM, texts.BTN_ADMIN_REJECT, *SHOW_LABELS]
     card_id = (await env.get(booking.id)).demo_message_id
     assert card_id is not None
     confirm = DemoCardCallback(action=AdminAction.CONFIRM, booking_id=booking.id).pack()
@@ -225,7 +231,9 @@ async def test_demo_card_works_only_for_its_client(env: Env) -> None:
     assert decided.status is BookingStatus.CONFIRMED
     assert decided.status_changed_by == texts.DEMO_DECIDER_NAME
     assert texts.DEMO_DECIDER_NAME in env.edits_of(777)[-1].text  # the real admin card follows
-    assert env.edits_of(card_id)[-1].reply_markup is None
+    closed = env.edits_of(card_id)[-1].reply_markup  # no ✅/❌, the demo buttons stay
+    assert closed is not None
+    assert [b.text for row in closed.inline_keyboard for b in row] == SHOW_LABELS
     assert "подтверждена" in env.sent_to(VISITOR["id"])[-1].text.lower()
 
     await env.tg.press(VISITOR, card_id, confirm)  # the first tap won
@@ -309,3 +317,90 @@ async def test_generated_clients_get_no_messages(env: Env) -> None:
     booking = next(b for b in examples if b.status is BookingStatus.CONFIRMED and b.starts_at > MONDAY)
     result = await send_to_client(env.tg.bot, booking.client.telegram_id, "Тест")
     assert result is SendResult.GIVE_UP and env.session.of(SendMessage) == []
+
+
+# --- «Показать напоминание» and «Показать запрос отзыва» ---
+
+
+def show(kind: DemoShowKind, booking_id: int) -> str:
+    return DemoShowCallback(kind=kind, booking_id=booking_id).pack()
+
+
+def open_card(booking_id: int) -> str:
+    return MyCallback(action=MyAction.OPEN, booking_id=booking_id).pack()
+
+
+async def test_show_buttons_send_to_the_one_who_pressed(env: Env) -> None:
+    own = await env.book(VISITOR, "Мария", "+79990000011", "18:00")
+    await env.tg.press(VISITOR, SCREEN, open_card(own.id))
+    assert [b for b in env.buttons() if b in SHOW_LABELS] == SHOW_LABELS
+
+    await env.tg.press(STRANGER, SCREEN, show(DemoShowKind.REMINDER, own.id), chat_id=STRANGER["id"])
+    assert env.session.last_answer().text == texts.DEMO_SHOW_ONLY_OWN
+    assert env.sent_to(STRANGER["id"]) == []
+
+    await env.tg.press(VISITOR, SCREEN, show(DemoShowKind.REMINDER, own.id))
+    assert env.session.last_answer().text == texts.DEMO_SHOW_SENT
+    reminder = env.sent_to(VISITOR["id"])[-1]
+    assert texts.REMINDER_TITLE in reminder.text and reminder.reply_markup is not None
+
+    await env.tg.press(VISITOR, SCREEN, show(DemoShowKind.REVIEW, own.id))  # within 10 seconds
+    assert env.session.last_answer().text == texts.DEMO_SHOW_WAIT
+    assert env.sent_to(VISITOR["id"])[-1] is reminder
+
+
+async def test_show_review_request_clears_an_old_rating(env: Env) -> None:
+    own = await env.book(VISITOR, "Мария", "+79990000011", "18:00")
+    async with env.sessions() as session, session.begin():
+        booking = await repo.get_booking(session, own.id)
+        assert booking is not None
+        booking.rating = 2
+    await env.tg.press(VISITOR, SCREEN, show(DemoShowKind.REVIEW, own.id))
+    assert "Как всё прошло" in env.sent_to(VISITOR["id"])[-1].text
+    assert (await env.get(own.id)).rating is None
+
+
+async def test_admins_get_the_show_buttons_for_their_own_booking(env: Env) -> None:
+    own = await env.book(ADMIN, "Дина", "+79990000012", "18:00")
+    await env.tg.press(ADMIN, SCREEN, open_card(own.id), chat_id=ADMIN["id"])
+    assert [b for b in env.buttons() if b in SHOW_LABELS] == SHOW_LABELS
+    await env.tg.press(ADMIN, SCREEN, show(DemoShowKind.REVIEW, own.id), chat_id=ADMIN["id"])
+    assert "Как всё прошло" in env.sent_to(ADMIN["id"])[-1].text
+
+    examples = await env.generated()  # not their own: a generated booking
+    await env.tg.press(ADMIN, SCREEN, show(DemoShowKind.REMINDER, examples[0].id), chat_id=ADMIN["id"])
+    assert env.session.last_answer().text == texts.DEMO_SHOW_ONLY_OWN
+
+
+async def test_show_buttons_refuse_a_cancelled_booking(env: Env) -> None:
+    own = await env.book(VISITOR, "Мария", "+79990000011", "18:00")
+    await env.service.cancel_by_client(own.id, VISITOR["id"])
+    await env.tg.press(VISITOR, SCREEN, show(DemoShowKind.REMINDER, own.id))
+    assert env.session.last_answer().text == texts.DEMO_SHOW_NOT_ACTIVE
+    assert env.sent_to(VISITOR["id"]) == []
+
+
+def test_admin_group_card_has_no_show_buttons() -> None:
+    labels = [b.text for row in admin_card_keyboard(1).inline_keyboard for b in row]
+    assert labels == [texts.BTN_ADMIN_CONFIRM, texts.BTN_ADMIN_REJECT]
+
+
+@pytest.mark.parametrize("settings", [False], indirect=True, ids=["real"])
+async def test_no_show_buttons_in_a_real_salon(env: Env) -> None:
+    own = await env.book(VISITOR, "Мария", "+79990000011", "18:00")
+    await env.tg.press(VISITOR, SCREEN, open_card(own.id))
+    assert not set(env.buttons()) & set(SHOW_LABELS)
+    await env.tg.press(VISITOR, SCREEN, show(DemoShowKind.REMINDER, own.id))
+    assert env.session.last_answer().text == texts.DEMO_MODE_OFF
+    assert env.sent_to(VISITOR["id"]) == []
+
+
+def test_press_limiter_allows_one_press_per_booking() -> None:
+    now = [100.0]
+    limiter = PressLimiter(timedelta(seconds=10), clock=lambda: now[0])
+    assert limiter.allow(1) and limiter.allow(2)
+    assert not limiter.allow(1)
+    now[0] += 9.9
+    assert not limiter.allow(1)
+    now[0] += 0.1
+    assert limiter.allow(1)

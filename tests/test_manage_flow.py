@@ -58,7 +58,7 @@ class Env:
             BookingRequest(
                 telegram_id=user["id"],
                 client_name=user["first_name"],
-                client_phone="+79991234567",
+                client_phone="+79990004567",
                 service_id="manicure",
                 master_id="dina",
                 starts_at=self.at(hhmm, day),

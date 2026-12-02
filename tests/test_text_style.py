@@ -71,9 +71,9 @@ def texts_module_strings() -> list[tuple[str, str]]:
 def sample_booking(**overrides: Any) -> Booking:
     values: dict[str, Any] = {
         "id": 12,
-        "client": Client(telegram_id=555, name="Мария", phone="+79991234567"),
+        "client": Client(telegram_id=555, name="Мария", phone="+79990004567"),
         "client_name": "Мария",
-        "client_phone": "+79991234567",
+        "client_phone": "+79990004567",
         "service_id": "manicure",
         "service_name": "Маникюр с покрытием",
         "master_id": "dina",
@@ -245,9 +245,13 @@ def _summary_strings(config: AppConfig) -> Iterator[tuple[str, str]]:
                     yield ("summary cell", value[key])
 
 
+# Files a salon owner or a client reads (the README is shown to clients).
+DOCUMENTS = ("README.md", "docs/README.md", ".env.example")
+
+
 def _readme() -> list[tuple[str, str]]:
-    path = PROJECT_ROOT / "README.md"
-    return [("README.md", path.read_text(encoding="utf-8"))] if path.is_file() else []
+    paths = [PROJECT_ROOT / name for name in DOCUMENTS]
+    return [(path.name, path.read_text(encoding="utf-8")) for path in paths if path.is_file()]
 
 
 @pytest.fixture

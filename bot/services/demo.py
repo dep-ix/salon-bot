@@ -6,7 +6,9 @@ generated demo data nor the viewer's own loses the client's name and phone.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+import time
+from collections.abc import Callable, Sequence
+from datetime import timedelta
 
 from aiogram import Bot
 
@@ -70,3 +72,24 @@ async def send_demo_card_if_needed(
     message_id = await send_demo_card(bot, config, booking)
     if message_id is not None:
         await booking_service.set_demo_message(booking.id, message_id)
+
+
+class PressLimiter:
+    """One press per key (booking №) per `cooldown`: «Показать ...» buttons.
+
+    Kept in memory: a restart only forgets who pressed in the last few seconds.
+    """
+
+    def __init__(self, cooldown: timedelta, clock: Callable[[], float] = time.monotonic) -> None:
+        self._cooldown = cooldown.total_seconds()
+        self._clock = clock
+        self._last: dict[int, float] = {}
+
+    def allow(self, key: int) -> bool:
+        now = self._clock()
+        last = self._last.get(key)
+        if last is not None and now - last < self._cooldown:
+            return False
+        self._last = {k: t for k, t in self._last.items() if now - t < self._cooldown}
+        self._last[key] = now
+        return True

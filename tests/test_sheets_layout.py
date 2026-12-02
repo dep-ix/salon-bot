@@ -22,7 +22,7 @@ def make_booking(**overrides: Any) -> Booking:
     values: dict[str, Any] = {
         "id": 7,
         "client_name": "Анна",
-        "client_phone": "+79991234567",
+        "client_phone": "+79990004567",
         "service_id": "women_haircut",
         "service_name": "Женская стрижка",
         "master_id": "anna",
@@ -62,7 +62,7 @@ def test_booking_row_values(config: AppConfig) -> None:
     assert value(cells[Col.CREATED]) == pytest.approx(46363 + 9.5 / 24)  # 07.12 09:30 Moscow
     assert pattern(cells[Col.CREATED]) == "dd.mm.yyyy hh:mm"
     assert value(cells[Col.CLIENT]) == "Анна"
-    assert value(cells[Col.PHONE]) == "+7 999 123-45-67"
+    assert value(cells[Col.PHONE]) == "+7 999 000-45-67"
     assert value(cells[Col.SERVICE]) == "Женская стрижка"
     assert value(cells[Col.MASTER]) == "Анна"
     assert value(cells[Col.DATE]) == 46364

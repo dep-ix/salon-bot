@@ -59,7 +59,7 @@ class Sprig:
 # --- drawing helpers ---
 
 
-def _font(names: Sequence[str], size: int, override: str | None) -> ImageFont.FreeTypeFont:
+def load_font(names: Sequence[str], size: int, override: str | None) -> ImageFont.FreeTypeFont:
     for name in ([override] if override else []) + list(names):
         try:
             return ImageFont.truetype(name, size)
@@ -68,7 +68,7 @@ def _font(names: Sequence[str], size: int, override: str | None) -> ImageFont.Fr
     raise SystemExit(f"No font found ({', '.join(names)}). Pass a .ttf file with --title-font/--text-font.")
 
 
-def _gradient(size: tuple[int, int]) -> Image.Image:
+def gradient(size: tuple[int, int]) -> Image.Image:
     """Diagonal lavender gradient with a soft light spot at the top left."""
     width, height = size
     down = Image.linear_gradient("L").resize(size)  # 0 at the top, 255 at the bottom
@@ -146,7 +146,7 @@ def _render(image: Image.Image, size: tuple[int, int]) -> Image.Image:
 def banner(title_font: str | None, text_font: str | None, name: str) -> Image.Image:
     width, height = (side * SCALE for side in BANNER_SIZE)
     unit = 2.4 * SCALE
-    image = _gradient((width, height))
+    image = gradient((width, height))
     draw = ImageDraw.Draw(image)
     base_y = height * 1.02
     sprigs = [
@@ -159,8 +159,8 @@ def banner(title_font: str | None, text_font: str | None, name: str) -> Image.Im
     _bouquet(draw, sprigs, unit)
 
     left = width * 0.075
-    title = _font(TITLE_FONTS, round(height * 0.24), title_font)
-    subtitle = _font(TEXT_FONTS, round(height * 0.068), text_font)
+    title = load_font(TITLE_FONTS, round(height * 0.24), title_font)
+    subtitle = load_font(TEXT_FONTS, round(height * 0.068), text_font)
     title_box = draw.textbbox((0, 0), name, font=title)
     title_height = title_box[3] - title_box[1]
     top = height * 0.5 - title_height * 0.85
@@ -175,7 +175,7 @@ def avatar(title_font: str | None, name: str) -> Image.Image:
     """Square, with everything inside the circle Telegram crops to."""
     size = AVATAR_SIZE[0] * SCALE
     unit = 2.2 * SCALE
-    image = _gradient((size, size))
+    image = gradient((size, size))
     draw = ImageDraw.Draw(image)
     base = (size * 0.5, size * 0.66)
     sprigs = [
@@ -185,7 +185,7 @@ def avatar(title_font: str | None, name: str) -> Image.Image:
         Sprig(base, size * 0.40, 24, -0.03, 9),
     ]
     _bouquet(draw, sprigs, unit)
-    title = _font(TITLE_FONTS, round(size * 0.13), title_font)
+    title = load_font(TITLE_FONTS, round(size * 0.13), title_font)
     box = draw.textbbox((0, 0), name, font=title)
     x = (size - (box[2] - box[0])) / 2 - box[0]
     draw.text((x, size * 0.70 - box[1]), name, font=title, fill=TITLE_COLOR)
