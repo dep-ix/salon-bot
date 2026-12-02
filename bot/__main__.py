@@ -1,0 +1,70 @@
+"""Entry point: python -m bot"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import sys
+
+from aiogram import Bot, Dispatcher
+from pydantic import ValidationError
+from aiogram.client.default import DefaultBotProperties
+from aiogram.enums import ParseMode
+
+from bot.bot_profile import setup_bot_profile
+from bot.config import AppConfig, Settings, load_config, load_settings
+from bot.handlers import build_root_router
+from bot.handlers.errors import on_error
+from bot.logging_setup import setup_logging
+
+logger = logging.getLogger("bot")
+
+
+def build_dispatcher(config: AppConfig, settings: Settings) -> Dispatcher:
+    dispatcher = Dispatcher(config=config, settings=settings)
+    dispatcher.errors.register(on_error)
+    dispatcher.include_router(build_root_router())
+    return dispatcher
+
+
+async def run() -> None:
+    config = load_config()
+    settings = load_settings()
+    setup_logging(config.logging)
+
+    if not settings.admin_ids:
+        logger.warning("ADMIN_IDS is empty: admin commands are disabled")
+    if settings.admin_chat_id is None:
+        logger.warning("ADMIN_CHAT_ID is empty: admin notifications are disabled")
+
+    bot = Bot(
+        token=settings.bot_token.get_secret_value(),
+        default=DefaultBotProperties(parse_mode=ParseMode.HTML),
+    )
+    dispatcher = build_dispatcher(config, settings)
+    try:
+        me = await bot.get_me()
+        logger.info("Starting @%s (salon: %s)", me.username, config.salon.name)
+        await setup_bot_profile(bot, config, settings)
+        await dispatcher.start_polling(bot)
+    finally:
+        await bot.session.close()
+        logger.info("Bot stopped")
+
+
+def main() -> None:
+    try:
+        asyncio.run(run())
+    except ValidationError as exc:
+        # include_input=False: never print values from .env (they may be secrets)
+        print(f"Settings error ({exc.title}). Check .env and config.yaml:", file=sys.stderr)
+        for error in exc.errors(include_input=False, include_url=False):
+            location = ".".join(str(part) for part in error["loc"])
+            print(f"  - {location}: {error['msg']}", file=sys.stderr)
+        sys.exit(1)
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()
