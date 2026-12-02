@@ -306,7 +306,7 @@ async def test_admin_confirms_and_client_is_notified(env: Env) -> None:
     assert (await env.bookings())[0].status is BookingStatus.NEW
 
     await env.tg.press(ADMIN, card, data, chat_id=ADMIN_CHAT)
-    assert "✅ Подтверждено · Дина, " in env.session.last_screen()
+    assert "✅ Подтверждено (Дина, " in env.session.last_screen()
     assert env.session.last_buttons() == []
     to_client = env.session.of(SendMessage)[-1]
     assert int(to_client.chat_id) == CLIENT["id"]
@@ -322,7 +322,7 @@ async def test_admin_rejects_and_slot_is_free_again(env: Env) -> None:
     booking = (await env.bookings())[0]
     data = AdminBookingCallback(action=AdminAction.REJECT, booking_id=booking.id).pack()
     await env.tg.press(ADMIN, card, data, chat_id=ADMIN_CHAT)
-    assert "❌ Отклонено · Дина, " in env.session.last_screen()
+    assert "❌ Отклонено (Дина, " in env.session.last_screen()
     to_client = env.session.of(SendMessage)[-1]
     assert "не смог подтвердить" in to_client.text
     assert to_client.reply_markup is not None  # «📅 Записаться» button

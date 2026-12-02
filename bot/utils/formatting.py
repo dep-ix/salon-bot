@@ -32,7 +32,7 @@ def format_date_long(value: date) -> str:
 
 
 def format_date_short(value: date) -> str:
-    """«Пн 15.12» — used on date buttons."""
+    """«Пн 15.12», used on date buttons."""
     weekday = texts.WEEKDAYS_SHORT[value.weekday()]
     return f"{weekday} {value:%d.%m}"
 
@@ -49,11 +49,12 @@ def format_duration(minutes: int) -> str:
 
 
 def format_time_range(value: TimeRange) -> str:
-    return f"{format_time(value.start)}–{format_time(value.end)}"
+    """«с 10:00 до 20:00»."""
+    return texts.TIME_RANGE.format(start=format_time(value.start), end=format_time(value.end))
 
 
 def format_opening_hours(hours: Mapping[Weekday, TimeRange | None]) -> list[str]:
-    """Groups consecutive days with equal hours: [«пн–сб: 10:00–20:00», «вс: выходной»]."""
+    """Groups consecutive days with equal hours: [«пн-сб: с 10:00 до 20:00», «вс: выходной»]."""
     groups: list[tuple[int, int, TimeRange | None]] = []
     for index, day in enumerate(Weekday):
         current = hours.get(day)
@@ -68,6 +69,6 @@ def format_opening_hours(hours: Mapping[Weekday, TimeRange | None]) -> list[str]
 def _format_hours_group(first: int, last: int, value: TimeRange | None) -> str:
     days = texts.WEEKDAYS_SHORT_LOWER[first]
     if last != first:
-        days = f"{days}–{texts.WEEKDAYS_SHORT_LOWER[last]}"
+        days = f"{days}-{texts.WEEKDAYS_SHORT_LOWER[last]}"
     hours = format_time_range(value) if value is not None else texts.DAY_OFF
     return f"{days}: {hours}"

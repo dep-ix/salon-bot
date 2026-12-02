@@ -1,6 +1,7 @@
 """All user-facing texts (Russian). Keep one style: friendly, formal «вы», short.
 
-Emoji only at the start of buttons and headings, max one per line.
+Text style (checked by tests/test_text_style.py): no dashes, bullets, middle dots or arrows;
+emoji only at the start of buttons and headings, max one per line.
 Templates use str.format(); values are HTML-escaped by the caller.
 """
 
@@ -9,7 +10,7 @@ from typing import Final
 # --- Bot profile (setMyDescription / setMyShortDescription / setMyCommands) ---
 
 BOT_DESCRIPTION: Final = (
-    "{salon} — салон красоты, {city}.\n\n"
+    "Салон красоты «{salon}», {city}.\n\n"
     "Здесь можно за 30 секунд записаться к мастеру, посмотреть услуги и цены "
     "и управлять своими записями."
 )
@@ -27,7 +28,7 @@ BTN_BOOK: Final = "📅 Записаться"
 BTN_SERVICES: Final = "💅 Услуги и цены"
 BTN_MY_BOOKINGS: Final = "🗂 Мои записи"
 BTN_CONTACTS: Final = "📍 Адрес и контакты"
-BTN_BACK: Final = "← Назад"
+BTN_BACK: Final = "← Назад"  # the only arrow allowed in user-facing texts
 BTN_CANCEL: Final = "✖ Отмена"
 
 GREETING: Final = (
@@ -42,22 +43,22 @@ MAIN_MENU: Final = "Выберите, что вас интересует:"
 
 HELP: Final = (
     "<b>Как пользоваться ботом</b>\n\n"
-    "/start — главное меню\n"
-    "/my — мои записи\n"
-    "/help — эта подсказка\n\n"
-    "Все действия — кнопками под сообщениями. "
+    "Главное меню: /start\n"
+    "Ваши записи: /my\n"
+    "Эта подсказка: /help\n\n"
+    "Всё остальное делается кнопками под сообщениями. "
     "Если что-то пошло не так, просто нажмите /start."
 )
 
 COMING_SOON: Final = "Скоро будет доступно"
 MY_BOOKINGS_COMING_SOON: Final = "Раздел «Мои записи» скоро будет доступен."
-UNKNOWN_MESSAGE: Final = "Пожалуйста, пользуйтесь кнопками. Главное меню — /start."
+UNKNOWN_MESSAGE: Final = "Пожалуйста, пользуйтесь кнопками. Открыть главное меню: /start"
 
 # --- Services and prices ---
 
 SERVICES_TITLE: Final = "💅 <b>Услуги и цены</b>"
 SERVICES_CATEGORY: Final = "<b>{title}</b>"
-SERVICES_ITEM: Final = "• {name} — {price}, {duration}\n<i>{description}</i>"
+SERVICES_ITEM: Final = "{name}\n{price}, {duration}\n<i>{description}</i>"
 
 # --- Contacts ---
 
@@ -83,7 +84,7 @@ SUMMARY_TIME: Final = "Время: {time}"
 STEP_CATEGORY: Final = "Выберите направление:"
 STEP_SERVICE: Final = "Выберите услугу:"
 STEP_MASTER: Final = "Выберите мастера:"
-MASTER_LINE: Final = "• {name} — {specialization}"
+MASTER_LINE: Final = "{name}, {specialization}"
 BTN_ANY_MASTER: Final = "Любой свободный мастер"
 STEP_DATE: Final = "Выберите дату. Дни с отметкой ✕ недоступны."
 DATE_UNAVAILABLE_MARK: Final = "✕"
@@ -97,7 +98,7 @@ BTN_YES: Final = "Да"
 BTN_CHANGE_CONTACT: Final = "Изменить данные"
 STEP_NAME: Final = "Как к вам обращаться? Напишите имя."
 STEP_NAME_WITH_PROFILE: Final = "Как к вам обращаться? Напишите имя или нажмите кнопку ниже."
-NAME_INVALID: Final = "Пожалуйста, напишите имя буквами — от 2 до 50 символов."
+NAME_INVALID: Final = "Пожалуйста, напишите имя буквами, от 2 до 50 символов."
 STEP_PHONE: Final = (
     "Укажите номер телефона: нажмите кнопку «Отправить номер» внизу экрана "
     "или напишите номер, например +7 999 123-45-67."
@@ -127,9 +128,9 @@ BTN_EDIT: Final = "✏️ Изменить"
 BOOKING_CREATED: Final = (
     "✅ <b>Запись создана</b>\n\n"
     "{card}\n\n"
-    "Администратор подтвердит запись в ближайшее время — мы пришлём уведомление."
+    "Администратор скоро подтвердит запись, и мы пришлём вам сообщение."
 )
-BTN_TO_MENU: Final = "← В главное меню"
+BTN_TO_MENU: Final = "🏠 Главное меню"
 
 SLOT_TAKEN: Final = "Извините, это время только что заняли. Вот ближайшее свободное:"
 SLOT_TAKEN_NONE: Final = (
@@ -137,7 +138,7 @@ SLOT_TAKEN_NONE: Final = (
     "Пожалуйста, выберите другую дату."
 )
 BTN_OTHER_DATE: Final = "📅 Выбрать другую дату"
-ALT_SLOT_BUTTON: Final = "{date} · {time}"
+ALT_SLOT_BUTTON: Final = "{date}, {time}"
 
 FLOW_CANCELLED: Final = "Запись отменена"
 STALE_BUTTON: Final = "Эта кнопка больше не активна. Откройте меню: /start"
@@ -151,11 +152,11 @@ ADMIN_NEW_BOOKING: Final = (
     "Услуга: {service}\n"
     "Мастер: {master}\n"
     "Дата: {date}\n"
-    "Время: {start}–{end}\n"
+    "Время: с {start} до {end}\n"
     "Цена: {price}"
 )
-ADMIN_CONFIRMED_LINE: Final = "✅ Подтверждено · {admin}, {time}"
-ADMIN_REJECTED_LINE: Final = "❌ Отклонено · {admin}, {time}"
+ADMIN_CONFIRMED_LINE: Final = "✅ Подтверждено ({admin}, {time})"
+ADMIN_REJECTED_LINE: Final = "❌ Отклонено ({admin}, {time})"
 BTN_ADMIN_CONFIRM: Final = "✅ Подтвердить"
 BTN_ADMIN_REJECT: Final = "❌ Отклонить"
 ADMIN_NO_ACCESS: Final = "Нет доступа"
@@ -228,6 +229,7 @@ ERROR_GENERIC: Final = "Что-то пошло не так, попробуйте
 # --- Formatting vocabulary ---
 
 PRICE_FROM: Final = "от"
+TIME_RANGE: Final = "с {start} до {end}"
 HOURS_SHORT: Final = "ч"
 MINUTES_SHORT: Final = "мин"
 

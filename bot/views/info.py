@@ -20,12 +20,12 @@ def services_text(config: AppConfig) -> str:
         services = config.services_in(category.id)
         if not services:
             continue
-        lines = [texts.SERVICES_CATEGORY.format(title=escape(category.title))]
+        blocks.append(texts.SERVICES_CATEGORY.format(title=escape(category.title)))
         for service in services:
             price = format_price(
                 service.price, config.locale.currency, price_from=service.price_from
             )
-            lines.append(
+            blocks.append(
                 texts.SERVICES_ITEM.format(
                     name=escape(service.name),
                     price=price,
@@ -33,7 +33,6 @@ def services_text(config: AppConfig) -> str:
                     description=escape(service.description),
                 )
             )
-        blocks.append("\n".join(lines))
     return "\n\n".join(blocks)
 
 

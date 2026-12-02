@@ -54,7 +54,7 @@ def category_text(draft: Draft, config: AppConfig) -> str:
 
 
 def service_text(draft: Draft, config: AppConfig, services: Sequence[Service]) -> str:
-    items = "\n".join(
+    items = "\n\n".join(
         texts.SERVICES_ITEM.format(
             name=escape(s.name),
             price=service_price(s, config),

@@ -49,7 +49,7 @@ def test_services_text_lists_every_service(config: AppConfig) -> None:
 def test_contacts_text(config: AppConfig) -> None:
     text = contacts_text(config)
     assert config.salon.phone in text
-    assert "пн–сб: 10:00–20:00" in text
+    assert "пн-сб: с 10:00 до 20:00" in text
     assert "вс: выходной" in text
 
 

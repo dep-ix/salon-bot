@@ -119,7 +119,7 @@ services:
 masters:
   - id: anna
     name: "Анна"
-    specialization: "Парикмахер-стилист"
+    specialization: "парикмахер-стилист"
     services: [women_haircut, coloring, men_haircut]
     schedule:
       mon: { start: "10:00", end: "19:00", break: { start: "14:00", end: "15:00" } }
@@ -129,7 +129,7 @@ masters:
       fri: { start: "10:00", end: "19:00", break: { start: "14:00", end: "15:00" } }
   - id: dina
     name: "Дина"
-    specialization: "Мастер маникюра и педикюра"
+    specialization: "мастер маникюра и педикюра"
     services: [manicure, pedicure]
     schedule:
       tue: { start: "10:00", end: "20:00", break: { start: "15:00", end: "15:30" } }
@@ -139,7 +139,7 @@ masters:
       sat: { start: "10:00", end: "20:00", break: { start: "15:00", end: "15:30" } }
   - id: marina
     name: "Марина"
-    specialization: "Бровист, лэшмейкер, мастер маникюра"
+    specialization: "бровист, лэшмейкер, мастер маникюра"
     services: [brows, lashes, manicure]
     schedule:
       mon: { start: "11:00", end: "20:00", break: { start: "15:00", end: "16:00" } }

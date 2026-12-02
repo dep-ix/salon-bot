@@ -70,7 +70,7 @@ def test_opening_hours_grouped() -> None:
         day: regular for day in Weekday if day is not Weekday.SUN
     }
     hours[Weekday.SUN] = None
-    assert format_opening_hours(hours) == ["пн–сб: 10:00–20:00", "вс: выходной"]
+    assert format_opening_hours(hours) == ["пн-сб: с 10:00 до 20:00", "вс: выходной"]
 
 
 def test_opening_hours_mixed_days() -> None:
@@ -81,8 +81,8 @@ def test_opening_hours_mixed_days() -> None:
         Weekday.THU: _hours("10:00", "20:00"),
     }
     assert format_opening_hours(hours) == [
-        "пн–вт: 10:00–20:00",
-        "ср: 12:00–18:00",
-        "чт: 10:00–20:00",
-        "пт–вс: выходной",
+        "пн-вт: с 10:00 до 20:00",
+        "ср: с 12:00 до 18:00",
+        "чт: с 10:00 до 20:00",
+        "пт-вс: выходной",
     ]
