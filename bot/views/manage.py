@@ -10,7 +10,7 @@ from bot import texts
 from bot.config import AppConfig
 from bot.db.models import Booking, BookingStatus
 from bot.services.booking import Moved
-from bot.utils.formatting import format_date_long, format_price, format_time, plural
+from bot.utils.formatting import capitalize_first, format_date_long, format_price, format_time, plural
 
 
 def _local(moment: datetime, config: AppConfig) -> datetime:
@@ -102,14 +102,14 @@ def moved_text(moved: Moved, config: AppConfig) -> str:
 
 
 def cancel_confirm_text(booking: Booking, config: AppConfig) -> str:
-    when = texts.CLIENT_WHEN.format(**_when(booking.starts_at, config))
+    when = capitalize_first(texts.CLIENT_WHEN.format(**_when(booking.starts_at, config)))
     return "\n\n".join(
         [texts.MY_CARD_TITLE.format(id=booking.id), f"{summary_line(booking)}\n{when}", texts.CANCEL_CONFIRM]
     )
 
 
 def cancelled_text(booking: Booking, config: AppConfig) -> str:
-    when = texts.CLIENT_WHEN.format(**_when(booking.starts_at, config))
+    when = capitalize_first(texts.CLIENT_WHEN.format(**_when(booking.starts_at, config)))
     return "\n\n".join([texts.CANCEL_DONE_TITLE, f"{summary_line(booking)}\n{when}", texts.CANCEL_DONE_NOTE])
 
 
@@ -121,8 +121,7 @@ def _relative_day(day: date, today: date) -> str:
         return texts.REMINDER_TODAY
     if (day - today).days == 1:
         return texts.REMINDER_TOMORROW
-    long = format_date_long(day)
-    return long[:1].upper() + long[1:]
+    return capitalize_first(format_date_long(day))
 
 
 def reminder_text(booking: Booking, config: AppConfig, *, today: date, call_us: bool) -> str:

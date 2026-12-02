@@ -22,12 +22,14 @@ from bot.config import AppConfig, Settings
 from bot.db.models import NOT_RATABLE_STATUSES, Booking
 from bot.filters.admin import IsAdmin
 from bot.keyboards.demo import DemoResetCallback, demo_reset_keyboard
+from bot.keyboards.main_menu import home_keyboard
 from bot.services.admin import AdminService
 from bot.services.booking import BookingService
 from bot.services.notifications import SendResult, send_reminder, send_review_request
 from bot.services.reminders import ReminderKind, kind_for_hours
 from bot.services.seed import reset_demo_data
 from bot.services.sheets.sync import SheetSync
+from bot.views.stats import days_label
 
 logger = logging.getLogger(__name__)
 
@@ -138,7 +140,9 @@ async def cmd_demo_reset(message: Message, config: AppConfig, settings: Settings
         await message.answer(texts.DEMO_COMMAND_MODE_OFF)
         return
     await message.answer(
-        texts.DEMO_RESET_ASK.format(past=config.demo.past_days, ahead=config.booking.horizon_days),
+        texts.DEMO_RESET_ASK.format(
+            past=days_label(config.demo.past_days), ahead=days_label(config.booking.horizon_days)
+        ),
         reply_markup=demo_reset_keyboard(),
     )
 
@@ -172,5 +176,6 @@ async def demo_reset_answer(
         sheet = texts.DEMO_RESET_SHEET_FAILED
     logger.info("Demo reset by an admin: %s bookings", result.bookings)
     await message.edit_text(
-        texts.DEMO_RESET_DONE.format(bookings=result.bookings, clients=result.clients, sheet=sheet)
+        texts.DEMO_RESET_DONE.format(bookings=result.bookings, clients=result.clients, sheet=sheet),
+        reply_markup=home_keyboard(),  # next step for the video: the main menu
     )

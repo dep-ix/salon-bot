@@ -20,7 +20,8 @@ from aiogram.types import InlineKeyboardMarkup
 from bot import texts
 from bot.config import AppConfig, Settings
 from bot.db.models import Booking
-from bot.keyboards.booking import admin_card_keyboard, book_again_keyboard, demo_card_keyboard
+from bot.keyboards.booking import admin_card_keyboard, demo_card_keyboard
+from bot.keyboards.main_menu import book_again_keyboard, next_steps_keyboard
 from bot.keyboards.manage import reminder_keyboard
 from bot.keyboards.reviews import rating_keyboard
 from bot.services.booking import Moved
@@ -157,7 +158,7 @@ async def send_to_client(
 async def notify_client_decision(
     bot: Bot, config: AppConfig, booking: Booking, *, confirmed: bool
 ) -> None:
-    markup = None if confirmed else book_again_keyboard()
+    markup = next_steps_keyboard() if confirmed else book_again_keyboard()
     text = client_decision_text(booking, config, confirmed=confirmed)
     await send_to_client(bot, booking.client.telegram_id, text, markup)
 

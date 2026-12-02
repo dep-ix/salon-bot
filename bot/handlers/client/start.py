@@ -42,10 +42,12 @@ async def cmd_start(
     menu = main_menu_keyboard(demo=settings.demo_mode)
     banner = config.assets.banner_path
     if not banner.is_file():
-        await message.answer(start_text_without_banner(config, first_name), reply_markup=menu)
+        await message.answer(
+            start_text_without_banner(config, first_name, demo=settings.demo_mode), reply_markup=menu
+        )
         return
     await _send_banner(message, banner, greeting_text(config, first_name))
-    await message.answer(menu_text(), reply_markup=menu)
+    await message.answer(menu_text(demo=settings.demo_mode), reply_markup=menu)
 
 
 async def _send_banner(message: Message, banner: Path, caption: str) -> None:

@@ -15,13 +15,19 @@ def greeting_text(config: AppConfig, first_name: str | None) -> str:
     return texts.GREETING.format(name=name, salon=escape(config.salon.name))
 
 
-def start_text_without_banner(config: AppConfig, first_name: str | None) -> str:
-    return f"{greeting_text(config, first_name)}\n\n{texts.MAIN_MENU_PROMPT}"
+def start_text_without_banner(config: AppConfig, first_name: str | None, *, demo: bool) -> str:
+    parts = [greeting_text(config, first_name), texts.MAIN_MENU_PROMPT]
+    if demo:
+        parts.append(texts.MAIN_MENU_DEMO_HINT)
+    return "\n\n".join(parts)
 
 
-def menu_text() -> str:
-    """The main menu message: every flow edits it (a text message, up to 4096 characters)."""
-    return texts.MAIN_MENU
+def menu_text(*, demo: bool) -> str:
+    """The main menu message: every flow edits it (a text message, up to 4096 characters).
+
+    In DEMO_MODE a short hint tells a salon owner what to try.
+    """
+    return f"{texts.MAIN_MENU}\n\n{texts.MAIN_MENU_DEMO_HINT}" if demo else texts.MAIN_MENU
 
 
 def services_text(config: AppConfig) -> str:

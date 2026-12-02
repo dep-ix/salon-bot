@@ -17,9 +17,9 @@ from bot.keyboards.booking import (
     BookingAction,
     BookingCallback,
     Step,
-    created_keyboard,
     parse_slot_value,
 )
+from bot.keyboards.main_menu import next_steps_keyboard
 from bot.services.booking import BookingRequest, BookingService, SlotTakenError
 from bot.services.demo import send_demo_card_if_needed
 from bot.services.draft import Key, load_draft
@@ -68,7 +68,7 @@ async def confirm_booking(
         await callback.answer()
         return
 
-    await screen.finish(created_text(booking, config), created_keyboard())
+    await screen.finish(created_text(booking, config), next_steps_keyboard())
     await callback.answer()
     message_id = await send_admin_card(bot, settings, config, booking)
     if message_id is not None:

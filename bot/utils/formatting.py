@@ -32,6 +32,11 @@ def format_date_long(value: date) -> str:
     return f"{weekday}, {format_date_day_month(value)}"
 
 
+def capitalize_first(text: str) -> str:
+    """«вторник, 8 декабря» -> «Вторник, 8 декабря» (a date at the start of a line)."""
+    return text[:1].upper() + text[1:]
+
+
 def format_date_day_month(value: date) -> str:
     """«2 декабря»."""
     return f"{value.day} {texts.MONTHS_GENITIVE[value.month - 1]}"

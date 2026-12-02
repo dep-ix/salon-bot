@@ -7,6 +7,7 @@ import pytest
 from bot.config import TimeRange, Weekday
 from bot.utils.formatting import (
     NBSP,
+    capitalize_first,
     format_date_long,
     format_date_short,
     format_duration,
@@ -45,6 +46,7 @@ def test_format_time() -> None:
 def test_format_date_long() -> None:
     assert format_date_long(date(2025, 12, 15)) == "понедельник, 15 декабря"
     assert format_date_long(date(2026, 3, 1)) == "воскресенье, 1 марта"
+    assert capitalize_first(format_date_long(date(2026, 3, 1))) == "Воскресенье, 1 марта"
 
 
 def test_format_date_short() -> None:

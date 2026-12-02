@@ -13,6 +13,7 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from bot import texts
 from bot.config import Master
 from bot.db.models import BlockedTime, Booking, BookingStatus
+from bot.keyboards.layout import fit_words
 from bot.services.stats import DEFAULT_STATS_DAYS, STATS_PERIODS
 from bot.utils.formatting import format_date_short, format_time
 from bot.views.stats import days_label
@@ -134,11 +135,12 @@ def day_keyboard(day: date, to_mark: Sequence[Booking], tz: ZoneInfo) -> InlineK
     """One button per visit that has started: it opens «Пришёл / Не пришёл»."""
     rows = []
     for booking in to_mark:
-        label = texts.OUTCOME_BUTTON.format(
+        prefix = texts.OUTCOME_BUTTON.format(
             mark=OUTCOME_MARKS.get(booking.status, texts.OUTCOME_MARK_NONE),
             time=format_time(booking.starts_at.astimezone(tz).time()),
-            client=booking.client_name,
+            client="",
         )
+        label = fit_words(prefix, booking.client_name)
         rows.append([_button(label, PanelAction.OUTCOME, day=day_value(day), item=booking.id)])
     rows.append([_button(texts.BTN_BACK, PanelAction.SCHEDULE)])
     return _markup(*rows)

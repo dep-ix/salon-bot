@@ -119,3 +119,5 @@ def test_stats_text(config: AppConfig) -> None:
 
     empty = stats_text(compute_stats([], [], config, Period.LAST_30_DAYS, TODAY, NOW), config)
     assert "оценок пока нет" in empty and "Статистика за 30 дней" in empty
+    assert "Отмены: записей пока нет" in empty and "Неявки: визитов пока нет" in empty
+    assert "0 из 0" not in empty

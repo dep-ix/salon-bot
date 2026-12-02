@@ -14,9 +14,14 @@ BOT_DESCRIPTION: Final = (
     "Здесь можно за 30 секунд записаться к мастеру, посмотреть услуги и цены "
     "и управлять своими записями."
 )
-BOT_DESCRIPTION_DEMO: Final = "Это демо-версия. Такой бот настраивается под ваш салон за 3 дня."
+BOT_DESCRIPTION_DEMO: Final = (
+    "Это демо-версия бота для салона красоты. Клиенты записываются сами, администратор "
+    "подтверждает запись одной кнопкой, бот напоминает о визите и собирает отзывы, "
+    "а все записи сразу попадают в Google Таблицу.\n\n"
+    "Такой бот настраивается под ваш салон за 3 дня."
+)
 BOT_SHORT_DESCRIPTION: Final = "Онлайн-запись в салон красоты «{salon}» за 30 секунд."
-BOT_SHORT_DESCRIPTION_DEMO: Final = "Демо-версия."
+BOT_SHORT_DESCRIPTION_DEMO: Final = "Демо-версия: такой бот можно настроить для вашего салона."
 
 COMMAND_START: Final = "Главное меню"
 COMMAND_MY: Final = "Мои записи"
@@ -41,6 +46,10 @@ GREETING_NAME_FALLBACK: Final = "гость"
 
 MAIN_MENU: Final = "🏠 <b>Главное меню</b>\n\nВыберите, что вас интересует:"
 MAIN_MENU_PROMPT: Final = "Выберите, что вас интересует:"
+MAIN_MENU_DEMO_HINT: Final = (
+    "<i>Это демо-версия. Запишитесь на любую услугу, а потом откройте раздел "
+    "«Как это видит администратор».</i>"
+)
 BTN_DEMO_ADMIN: Final = "👀 Как это видит администратор"
 BTN_MAP: Final = "🗺 Открыть на карте"
 
@@ -127,7 +136,7 @@ BTN_CONFIRM: Final = "✅ Подтвердить"
 BTN_EDIT: Final = "✏️ Изменить"
 
 BOOKING_CREATED: Final = (
-    "✅ <b>Запись создана</b>\n\n"
+    "📝 <b>Запись создана</b>\n\n"
     "{card}\n\n"
     "Администратор скоро подтвердит запись, и мы пришлём вам сообщение."
 )
@@ -148,13 +157,10 @@ STALE_BUTTON: Final = "Эта кнопка больше не активна. О�
 
 ADMIN_NEW_BOOKING: Final = (
     "🆕 <b>Новая запись №{id}</b>\n\n"
-    "Клиент: {client}\n"
-    "Телефон: {phone}\n"
-    "Услуга: {service}\n"
-    "Мастер: {master}\n"
-    "Дата: {date}\n"
-    "Время: с {start} до {end}\n"
-    "Цена: {price}"
+    "<b>{date}, с {start} до {end}</b>\n"
+    "{service}, мастер {master}\n"
+    "Цена: {price}\n\n"
+    "Клиент: {client}, {phone}"
 )
 ADMIN_CONFIRMED_LINE: Final = "✅ Подтверждено ({admin}, {time})"
 ADMIN_REJECTED_LINE: Final = "❌ Отклонено ({admin}, {time})"
@@ -235,7 +241,7 @@ REMINDER_TODAY: Final = "Сегодня"
 REMINDER_TOMORROW: Final = "Завтра"
 REMINDER_ADDRESS: Final = "Адрес: {address}"
 REMINDER_CALL_US: Final = "Если планы изменились, позвоните нам: {phone}"
-BTN_WILL_COME: Final = "✅ Приду"
+BTN_WILL_COME: Final = "👍 Приду"  # 👍 = «клиент придёт» everywhere
 REMINDER_THANKS: Final = "Спасибо, ждём вас."
 WILL_COME_DONE: Final = "Спасибо, ждём вас"
 
@@ -243,20 +249,18 @@ WILL_COME_DONE: Final = "Спасибо, ждём вас"
 
 ADMIN_MOVED_BOOKING: Final = (
     "🔁 <b>Перенос записи №{id}</b>\n\n"
-    "Клиент: {client}\n"
-    "Телефон: {phone}\n"
-    "Услуга: {service}\n"
-    "Мастер: {master}\n"
+    "<b>Стало: {date}, с {start} до {end}</b>\n"
     "Было: {old_date}, {old_time}\n"
-    "Стало: {date}, с {start} до {end}\n"
-    "Цена: {price}"
+    "{service}, мастер {master}\n"
+    "Цена: {price}\n\n"
+    "Клиент: {client}, {phone}"
 )
 ADMIN_MOVED_LINE: Final = "🔁 Клиент перенёс запись, новая карточка ниже"
 ADMIN_CANCELLED_LINE: Final = "❌ Клиент отменил запись"
 ADMIN_SALON_CANCELLED_LINE: Final = "❌ Отменено салоном ({admin}, {time})"
 ADMIN_CLIENT_CANCELLED: Final = "❌ <b>Клиент отменил запись №{id}</b>"
 ADMIN_WILL_COME: Final = "👍 <b>Клиент придёт, запись №{id}</b>"
-ADMIN_NOTE_BODY: Final = "{client}, {phone}\n{service}, мастер {master}\n{date}, {time}"
+ADMIN_NOTE_BODY: Final = "<b>{date}, {time}</b>\n{service}, мастер {master}\nКлиент: {client}, {phone}"
 
 CLIENT_SALON_CANCELLED: Final = (
     "<b>К сожалению, мастер не сможет вас принять</b>\n\n"
@@ -268,7 +272,7 @@ CLIENT_SALON_CANCELLED: Final = (
 
 ADMIN_PANEL: Final = "⚙️ <b>Панель администратора</b>\n\nВыберите раздел:"
 BTN_SCHEDULE: Final = "📋 Расписание"
-BTN_BLOCK_TIME: Final = "🚫 Закрыть время"
+BTN_BLOCK_TIME: Final = "🔒 Закрыть время"  # 🔒 closed time, 🚫 only for a no-show
 COMMAND_ADMIN_ONLY: Final = "Эта команда доступна только администраторам."
 
 SCHEDULE_TITLE: Final = "📋 <b>Расписание</b>"
@@ -298,6 +302,7 @@ OUTCOME_MARK_NONE: Final = "❔"
 OUTCOME_MARK_ATTENDED: Final = "✅"
 OUTCOME_MARK_NO_SHOW: Final = "🚫"
 OUTCOME_TITLE: Final = "📋 <b>Запись №{id}</b>"
+OUTCOME_WHEN: Final = "<b>{date}, {time}</b>"
 CLIENT_LINE: Final = "Клиент: {client}, {phone}"
 OUTCOME_QUESTION: Final = "Клиент пришёл?"
 BTN_ATTENDED: Final = "✅ Пришёл"
@@ -306,13 +311,16 @@ OUTCOME_SAVED_ATTENDED: Final = "Отмечено: визит состоялся
 OUTCOME_SAVED_NO_SHOW: Final = "Отмечено: неявка"
 OUTCOME_NOT_YET: Final = "Отметить визит можно после его начала."
 
-BLOCK_TITLE: Final = "🚫 <b>Закрыть время</b>"
-BLOCK_INTRO: Final = "В закрытое время мастера нельзя выбрать при записи."
+BLOCK_TITLE: Final = "🔒 <b>Закрыть время</b>"
+BLOCK_INTRO: Final = (
+    "В закрытое время мастера нельзя выбрать при записи. "
+    "Чтобы снова открыть время, нажмите на него в списке кнопок ниже."
+)
 BLOCK_LIST_TITLE: Final = "Уже закрыто:"
 BLOCK_LIST_EMPTY: Final = "Сейчас закрытого времени нет."
 BLOCK_LIST_LINE: Final = "{master}: {period}"
 BLOCK_PICK_MASTER: Final = "Выберите мастера:"
-BTN_REOPEN: Final = "Открыть: {master}, {period}"
+BTN_REOPEN: Final = "🔓 {master}, {period}"
 BLOCK_REOPENED: Final = "Время снова открыто"
 BLOCK_MASTER_LINE: Final = "Мастер: {name}"
 BLOCK_DATE_LINE: Final = "Дата: {date}"
@@ -331,14 +339,14 @@ BLOCK_CONFIRM: Final = "Закрыть это время?"
 BLOCK_HAS_BOOKINGS: Final = "В это время есть записи:"
 BLOCK_BOOKING_LINE: Final = "{time} {client}, {service} ({status})"
 BLOCK_BOOKINGS_STAY: Final = "Записи останутся в силе. Отменить их можно будет на следующем шаге."
-BTN_BLOCK_CONFIRM: Final = "🚫 Закрыть время"
+BTN_BLOCK_CONFIRM: Final = "🔒 Закрыть время"
 BLOCK_SAVED: Final = "Время закрыто"
-BLOCK_SAVED_TITLE: Final = "🚫 <b>Время закрыто</b>"
+BLOCK_SAVED_TITLE: Final = "🔒 <b>Время закрыто</b>"
 BLOCK_STILL_BOOKED: Final = "Эти записи остались в силе:"
 BLOCK_ASK_CANCEL: Final = "Отменить их и написать клиентам?"
-BTN_CANCEL_AND_NOTIFY: Final = "❌ Отменить записи и уведомить клиентов"
+BTN_CANCEL_AND_NOTIFY: Final = "❌ Да, отменить записи"
 BTN_KEEP_BOOKINGS: Final = "Оставить записи"
-BLOCK_CANCELLED: Final = "Записи отменены, клиенты получили сообщение: {count}."
+BLOCK_CANCELLED: Final = "Отменено: {count}. Клиенты получили сообщение."
 BLOCK_NOTHING_TO_CANCEL: Final = "Отменять уже нечего."
 BLOCK_NOT_FOUND: Final = "Это закрытое время уже удалено."
 
@@ -346,7 +354,7 @@ BLOCK_NOT_FOUND: Final = "Это закрытое время уже удален
 
 REVIEW_REQUEST: Final = (
     "💜 <b>Как всё прошло?</b>\n\n"
-    "Вы были у нас {date}: {summary}.\n"
+    "{summary}, {date}.\n"
     "Оцените, пожалуйста, визит, это займёт пару секунд."
 )
 BTN_RATING: Final = "⭐ {rating}"
@@ -415,6 +423,8 @@ STATS_TOP_SERVICE: Final = "Популярная услуга: {name}"
 STATS_NO_TOP_SERVICE: Final = "Популярная услуга: пока нет записей"
 STATS_CANCELLED: Final = "Отмены: {percent}% ({part} из {whole})"
 STATS_NO_SHOWS: Final = "Неявки: {percent}% ({part} из {whole})"
+STATS_NO_CANCELLED: Final = "Отмены: записей пока нет"
+STATS_NO_NO_SHOWS: Final = "Неявки: визитов пока нет"
 STATS_RATING: Final = "Средняя оценка: {average} из 5 ({count} {word})"
 STATS_NO_RATING: Final = "Средняя оценка: оценок пока нет"
 STATS_LOAD_TITLE: Final = "<b>Загрузка мастеров</b>"
@@ -451,7 +461,7 @@ DEMO_REVIEW_FAILED: Final = "Не получилось отправить зап
 DEMO_RESET_ASK: Final = (
     "🔄 <b>Заполнить бота демо-данными?</b>\n\n"
     "Все записи, клиенты и закрытое время будут удалены, вместо них появятся "
-    "вымышленные записи на {past} дней назад и {ahead} дней вперёд. "
+    "вымышленные записи на {past} назад и {ahead} вперёд. "
     "Таблица Google будет переписана. Отменить это нельзя."
 )
 BTN_DEMO_RESET_CONFIRM: Final = "Да, очистить и заполнить"

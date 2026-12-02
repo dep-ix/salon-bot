@@ -4,7 +4,7 @@
 salon:
   name: "Лаванда"
   city: "Москва"
-  address: "Москва, ул. Примерная, д. 1 (адрес-заглушка)"
+  address: "Москва, ул. Примерная, д. 1"
   phone: "+7 (495) 000-00-00"
   # «🗺 Открыть на карте» on the contacts screen (Yandex Maps link of the salon).
   map_url: "https://yandex.ru/maps/213/moscow/"

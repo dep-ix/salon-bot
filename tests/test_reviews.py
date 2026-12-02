@@ -154,8 +154,8 @@ async def test_high_rating_shows_the_map_button(env: Env, config: AppConfig) -> 
     await env.tg.press(CLIENT, REQUEST, rv(booking.id, 5))
     screen = env.edits_of(REQUEST)[-1]
     assert "Ваша оценка: 5 из 5" in screen.text
-    [[button]] = screen.reply_markup.inline_keyboard
-    assert button.url == str(config.reviews.url)
+    [[button], [home]] = screen.reply_markup.inline_keyboard
+    assert button.url == str(config.reviews.url) and home.text == texts.BTN_TO_MENU
     assert (await env.get(booking.id)).rating == 5
     assert env.sent_to(ADMIN_CHAT) == []  # no alert for a good rating
 

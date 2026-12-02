@@ -56,7 +56,43 @@ def contacts_keyboard(map_url: str) -> InlineKeyboardMarkup:
     )
 
 
-def back_to_menu_keyboard() -> InlineKeyboardMarkup:
-    builder = InlineKeyboardBuilder()
-    builder.button(text=texts.BTN_BACK, callback_data=MenuCallback(action=MenuAction.HOME))
-    return builder.as_markup()
+def menu_button(text: str, action: MenuAction) -> InlineKeyboardButton:
+    return InlineKeyboardButton(text=text, callback_data=MenuCallback(action=action).pack())
+
+
+def services_keyboard() -> InlineKeyboardMarkup:
+    """«Услуги и цены»: the natural next step is to book."""
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [menu_button(texts.BTN_BOOK, MenuAction.BOOK)],
+            [menu_button(texts.BTN_BACK, MenuAction.HOME)],
+        ]
+    )
+
+
+def next_steps_keyboard() -> InlineKeyboardMarkup:
+    """Under a final message about an existing booking: «Мои записи» and the menu."""
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                menu_button(texts.BTN_MY_BOOKINGS, MenuAction.MY_BOOKINGS),
+                menu_button(texts.BTN_TO_MENU, MenuAction.HOME),
+            ]
+        ]
+    )
+
+
+def book_again_keyboard() -> InlineKeyboardMarkup:
+    """Under a message that a booking did not happen: book again, or the menu."""
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                menu_button(texts.BTN_BOOK, MenuAction.BOOK),
+                menu_button(texts.BTN_TO_MENU, MenuAction.HOME),
+            ]
+        ]
+    )
+
+
+def home_keyboard() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[[menu_button(texts.BTN_TO_MENU, MenuAction.HOME)]])

@@ -17,7 +17,7 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from bot import texts
 from bot.config import Category, Master, Service
-from bot.keyboards.main_menu import MenuAction, MenuCallback
+from bot.keyboards.layout import columns_for
 from bot.services.booking import DayAvailability, DayStatus
 from bot.services.draft import ANY_MASTER
 from bot.utils.formatting import format_date_short, format_time
@@ -107,7 +107,8 @@ def categories_keyboard(categories: Sequence[Category]) -> InlineKeyboardMarkup:
     buttons = [
         _button(f"{c.emoji} {c.title}", BookingAction.CATEGORY, c.id) for c in categories
     ]
-    return _grid(buttons, CATEGORY_COLUMNS, Step.MENU)
+    columns = columns_for([b.text for b in buttons], CATEGORY_COLUMNS)  # long names: one per row
+    return _grid(buttons, columns, Step.MENU)
 
 
 def services_keyboard(services: Sequence[Service]) -> InlineKeyboardMarkup:
@@ -192,20 +193,6 @@ def slot_taken_keyboard(alternatives: Sequence[datetime]) -> InlineKeyboardMarku
     ]
     buttons.append(_button(texts.BTN_OTHER_DATE, BookingAction.BACK, Step.DATE))
     return _grid(buttons, 1, None)
-
-
-def created_keyboard() -> InlineKeyboardMarkup:
-    button = InlineKeyboardButton(
-        text=texts.BTN_TO_MENU, callback_data=MenuCallback(action=MenuAction.HOME).pack()
-    )
-    return InlineKeyboardMarkup(inline_keyboard=[[button]])
-
-
-def book_again_keyboard() -> InlineKeyboardMarkup:
-    button = InlineKeyboardButton(
-        text=texts.BTN_BOOK, callback_data=MenuCallback(action=MenuAction.BOOK).pack()
-    )
-    return InlineKeyboardMarkup(inline_keyboard=[[button]])
 
 
 def admin_card_keyboard(booking_id: int) -> InlineKeyboardMarkup:

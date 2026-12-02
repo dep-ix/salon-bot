@@ -15,7 +15,7 @@ from bot import texts
 from bot.config import AppConfig, Settings
 from bot.db.models import Booking
 from bot.keyboards import manage as kb
-from bot.keyboards.main_menu import MenuAction, MenuCallback
+from bot.keyboards.main_menu import MenuAction, MenuCallback, next_steps_keyboard
 from bot.keyboards.manage import MyAction, MyCallback, ReminderCallback
 from bot.services.booking import (
     BookingNotFoundError,
@@ -272,7 +272,9 @@ async def will_come(
         return
     message = callback.message
     if isinstance(message, Message) and message.text is not None:
-        await message.edit_text(views.reminder_answered_text(message.html_text), reply_markup=None)
+        await message.edit_text(
+            views.reminder_answered_text(message.html_text), reply_markup=next_steps_keyboard()
+        )
     await callback.answer(texts.WILL_COME_DONE)
     if first_tap:
         await notify_will_come(bot, settings, config, booking)

@@ -22,7 +22,9 @@ def _dates(dates: DateRange) -> str:
     )
 
 
-def _share(template: str, share: Share) -> str:
+def _share(template: str, empty: str, share: Share) -> str:
+    if share.whole == 0:
+        return empty
     return template.format(percent=share.percent, part=share.part, whole=share.whole)
 
 
@@ -49,8 +51,8 @@ def stats_text(stats: Stats, config: AppConfig) -> str:
             texts.STATS_BOOKINGS.format(count=stats.totals.bookings),
             texts.STATS_REVENUE.format(amount=format_price(stats.totals.revenue, currency)),
             top,
-            _share(texts.STATS_CANCELLED, stats.cancellations),
-            _share(texts.STATS_NO_SHOWS, stats.no_shows),
+            _share(texts.STATS_CANCELLED, texts.STATS_NO_CANCELLED, stats.cancellations),
+            _share(texts.STATS_NO_SHOWS, texts.STATS_NO_NO_SHOWS, stats.no_shows),
             _rating(stats),
         ]
     )

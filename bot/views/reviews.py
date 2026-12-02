@@ -8,7 +8,7 @@ from html import escape
 from bot import texts
 from bot.config import AppConfig
 from bot.db.models import Booking
-from bot.utils.formatting import format_date_long
+from bot.utils.formatting import format_date_day_month
 from bot.views.booking import admin_note_text
 from bot.views.manage import summary_line
 
@@ -26,7 +26,7 @@ def is_high(rating: int) -> bool:
 
 
 def review_request_text(booking: Booking, config: AppConfig) -> str:
-    day = format_date_long(booking.starts_at.astimezone(config.locale.tz).date())
+    day = format_date_day_month(booking.starts_at.astimezone(config.locale.tz).date())
     return texts.REVIEW_REQUEST.format(date=day, summary=summary_line(booking))
 
 

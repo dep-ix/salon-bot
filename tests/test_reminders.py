@@ -150,13 +150,13 @@ async def test_worker_sends_each_reminder_once_even_after_restart(
     [message] = telegram.of(SendMessage)
     assert "Напоминаем о записи" in message.text and "Завтра в 12:00" in message.text
     buttons = [b.text for row in message.reply_markup.inline_keyboard for b in row]
-    assert buttons == ["✅ Приду", "🔁 Перенести", "❌ Отменить"]
+    assert buttons == ["👍 Приду", "🔁 Перенести", "❌ Отменить"]
 
     clock.now = booking.starts_at - 2 * HOUR
     assert await ReminderWorker(make_bot(telegram), config, sessions, clock).check() == 1
     second = telegram.of(SendMessage)[-1]
     assert "Сегодня в 12:00" in second.text and config.salon.phone in second.text
-    assert [b.text for row in second.reply_markup.inline_keyboard for b in row] == ["✅ Приду"]
+    assert [b.text for row in second.reply_markup.inline_keyboard for b in row] == ["👍 Приду"]
 
 
 async def test_worker_retries_after_a_network_error(

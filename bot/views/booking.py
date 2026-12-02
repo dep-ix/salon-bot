@@ -13,6 +13,7 @@ from bot.db.models import Booking
 from bot.services.draft import Draft
 from bot.utils.contacts import format_phone, mask_phone
 from bot.utils.formatting import (
+    capitalize_first,
     format_date_long,
     format_duration,
     format_price,
@@ -182,19 +183,20 @@ def admin_card_text(booking: Booking, config: AppConfig, times: CardTimes | None
     times = times or card_times(booking)
     start = _local(times.starts_at, config)
     end = _local(times.ends_at, config)
+    day = format_date_long(start.date())
     values = {
         "id": booking.id,
         "client": escape(booking.client_name),
         "phone": format_phone(booking.client_phone),
         "service": escape(booking.service_name),
         "master": escape(booking.master_name),
-        "date": format_date_long(start.date()),
+        "date": day,
         "start": format_time(start.time()),
         "end": format_time(end.time()),
         "price": _booking_price(booking, config),
     }
-    if times.previous_starts_at is None:
-        return texts.ADMIN_NEW_BOOKING.format(**values)
+    if times.previous_starts_at is None:  # the date starts a line here: «Вторник, 8 декабря»
+        return texts.ADMIN_NEW_BOOKING.format(**dict(values, date=capitalize_first(day)))
     previous = _local(times.previous_starts_at, config)
     return texts.ADMIN_MOVED_BOOKING.format(
         **values,
@@ -217,7 +219,7 @@ def admin_note_text(title: str, booking: Booking, config: AppConfig) -> str:
         phone=format_phone(booking.client_phone),
         service=escape(booking.service_name),
         master=escape(booking.master_name),
-        date=format_date_long(start.date()),
+        date=capitalize_first(format_date_long(start.date())),
         time=format_time(start.time()),
     )
     return f"{title.format(id=booking.id)}\n\n{body}"
@@ -241,7 +243,7 @@ def client_summary(booking: Booking, config: AppConfig) -> str:
     return texts.CLIENT_BOOKING_SUMMARY.format(
         service=escape(booking.service_name),
         master=escape(booking.master_name),
-        date=format_date_long(start.date()),
+        date=capitalize_first(format_date_long(start.date())),
         time=format_time(start.time()),
     )
 

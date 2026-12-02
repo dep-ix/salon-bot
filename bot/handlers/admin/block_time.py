@@ -36,12 +36,14 @@ async def _show_menu(callback: CallbackQuery, config: AppConfig, admin_service: 
     for block in blocks:
         master = admin_service.master(block.master_id)
         name = master.name if master is not None else block.master_id
-        period = views.block_period_text(block, config, whole_day=admin_service.is_whole_day(block))
-        described.append((block, name, period))
-    lines = [texts.BLOCK_LIST_LINE.format(master=name, period=period) for _, name, period in described]
+        whole_day = admin_service.is_whole_day(block)
+        period = views.block_period_text(block, config, whole_day=whole_day)
+        short = views.block_button_period(block, config, whole_day=whole_day)
+        described.append((block, name, period, short))
+    lines = [texts.BLOCK_LIST_LINE.format(master=name, period=period) for _, name, period, _ in described]
     reopen = [
-        (block, texts.BTN_REOPEN.format(master=name, period=period))
-        for block, name, period in described
+        (block, texts.BTN_REOPEN.format(master=name, period=short))
+        for block, name, _, short in described
     ]
     await show_screen(
         callback, views.block_menu_text(lines), kb.block_menu_keyboard(config.masters, reopen)

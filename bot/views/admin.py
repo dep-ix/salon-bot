@@ -12,7 +12,13 @@ from bot.db.models import BlockedTime, Booking
 from bot.services.admin import DaySchedule
 from bot.services.slots import work_day_for
 from bot.utils.contacts import format_phone
-from bot.utils.formatting import format_date_long, format_date_short, format_time, format_time_range
+from bot.utils.formatting import (
+    capitalize_first,
+    format_date_long,
+    format_date_short,
+    format_time,
+    format_time_range,
+)
 
 
 def _local(moment: datetime, config: AppConfig) -> datetime:
@@ -82,15 +88,14 @@ def day_schedule_text(
 
 def outcome_text(booking: Booking, config: AppConfig) -> str:
     start = _local(booking.starts_at, config)
-    lines = [
+    span = texts.TIME_RANGE.format(start=format_time(start.time()), end=_time(booking.ends_at, config))
+    lines = [  # date and time first, like the admin card (Part 2: easy to scan)
+        texts.OUTCOME_WHEN.format(date=capitalize_first(format_date_long(start.date())), time=span),
+        texts.BOOKING_SUMMARY_LINE.format(
+            service=escape(booking.service_name), master=escape(booking.master_name)
+        ),
         texts.CLIENT_LINE.format(
             client=escape(booking.client_name), phone=format_phone(booking.client_phone)
-        ),
-        texts.SUMMARY_SERVICE.format(name=escape(booking.service_name)),
-        texts.SUMMARY_MASTER.format(name=escape(booking.master_name)),
-        texts.SUMMARY_DATE.format(date=format_date_long(start.date())),
-        texts.SUMMARY_TIME.format(
-            time=texts.TIME_RANGE.format(start=format_time(start.time()), end=_time(booking.ends_at, config))
         ),
         texts.MY_STATUS_LINE.format(status=texts.SCHEDULE_STATUSES.get(booking.status.value, "")),
     ]
@@ -108,6 +113,13 @@ def block_period_text(block: BlockedTime, config: AppConfig, *, whole_day: bool)
         return texts.CLIENT_WHEN.format(date=day, time=texts.BLOCK_WHOLE_DAY)
     span = texts.TIME_RANGE.format(start=_time(block.starts_at, config), end=_time(block.ends_at, config))
     return texts.CLIENT_WHEN.format(date=day, time=span)
+
+
+def block_button_period(block: BlockedTime, config: AppConfig, *, whole_day: bool) -> str:
+    """Short form for the 🔓 button: «пт 05.12, с 14:00» or «пт 05.12, весь день»."""
+    day = format_date_short(_local(block.starts_at, config).date()).lower()
+    start = texts.BLOCK_FROM.format(start=_time(block.starts_at, config))
+    return texts.CLIENT_WHEN.format(date=day, time=texts.BLOCK_WHOLE_DAY if whole_day else start)
 
 
 def block_menu_text(lines: Sequence[str]) -> str:

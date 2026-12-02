@@ -7,6 +7,7 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from bot import texts
 from bot.config import AppConfig
+from bot.keyboards.main_menu import home_keyboard
 
 RATINGS = range(1, 6)
 SKIP = 0  # «Пропустить» the comment
@@ -30,7 +31,7 @@ def rating_keyboard(booking_id: int) -> InlineKeyboardMarkup:
 
 def yandex_keyboard(config: AppConfig) -> InlineKeyboardMarkup:
     button = InlineKeyboardButton(text=config.reviews.button_text, url=str(config.reviews.url))
-    return InlineKeyboardMarkup(inline_keyboard=[[button]])
+    return InlineKeyboardMarkup(inline_keyboard=[[button], *home_keyboard().inline_keyboard])
 
 
 def skip_keyboard(booking_id: int) -> InlineKeyboardMarkup:

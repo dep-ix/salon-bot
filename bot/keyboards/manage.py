@@ -17,6 +17,7 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from bot import texts
 from bot.db.models import Booking
 from bot.keyboards.main_menu import MenuAction, MenuCallback
+from bot.keyboards.layout import fit_words
 from bot.services.booking import DayAvailability, DayStatus
 from bot.utils.formatting import format_date_short, format_time
 
@@ -81,11 +82,10 @@ def my_list_keyboard(bookings: Sequence[Booking], tz: ZoneInfo) -> InlineKeyboar
     rows = []
     for booking in bookings:
         start = booking.starts_at.astimezone(tz)
-        label = texts.MY_BOOKING_BUTTON.format(
-            date=format_date_short(start.date()),
-            time=format_time(start.time()),
-            service=booking.service_name,
+        prefix = texts.MY_BOOKING_BUTTON.format(
+            date=format_date_short(start.date()), time=format_time(start.time()), service=""
         )
+        label = fit_words(prefix, booking.service_name)  # the full name is in the message
         rows.append([_button(label, MyAction.OPEN, booking.id)])
     rows.append([_menu_button(texts.BTN_BOOK, MenuAction.BOOK)])
     rows.append([_menu_button(texts.BTN_BACK, MenuAction.HOME)])

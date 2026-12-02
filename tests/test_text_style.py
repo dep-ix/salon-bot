@@ -131,8 +131,9 @@ def rendered_samples(config: AppConfig, settings: Settings) -> list[tuple[str, s
 
 def _stage4_samples(config: AppConfig, booking: Booking) -> Iterator[tuple[str, str]]:
     """Menu, reviews, low rating alert, stats, demo view and demo commands."""
-    yield ("start without banner", info.start_text_without_banner(config, "Мария"))
-    yield ("menu", info.menu_text())
+    for demo in (True, False):
+        yield ("start without banner", info.start_text_without_banner(config, "Мария", demo=demo))
+        yield ("menu", info.menu_text(demo=demo))
     yield ("review request", review_views.review_request_text(booking, config))
     for rating in range(1, 6):
         yield ("rated", review_views.rated_text(rating))

@@ -13,6 +13,7 @@ from aiogram.types import CallbackQuery, Message
 from bot import texts
 from bot.config import AppConfig, Settings
 from bot.db.models import Booking
+from bot.keyboards.main_menu import home_keyboard
 from bot.keyboards.reviews import RATINGS, SKIP, ReviewCallback, skip_keyboard, yandex_keyboard
 from bot.services.booking import BookingNotFoundError, BookingService
 from bot.services.notifications import finish_low_rating_alert, send_low_rating_alert
@@ -100,7 +101,7 @@ async def skip_comment(
         return
     data = await state.get_data()
     waiting = data.get(REVIEW_BOOKING) == booking.id and booking.review_comment is None
-    await show_screen(callback, skipped_text(booking.rating, config), None)
+    await show_screen(callback, skipped_text(booking.rating, config), home_keyboard())
     await callback.answer()
     if waiting:  # a second tap or an old button changes nothing else
         await _end_comment_step(state, data)
@@ -137,9 +138,9 @@ async def _thank(bot: Bot, chat_id: int, message_id: int | None, booking: Bookin
     assert booking.rating is not None
     text = comment_thanks_text(booking.rating)
     if message_id is None:
-        await bot.send_message(chat_id, text)
+        await bot.send_message(chat_id, text, reply_markup=home_keyboard())
         return
-    await edit_screen(bot, chat_id, message_id, is_photo=False, text=text, markup=None)
+    await edit_screen(bot, chat_id, message_id, is_photo=False, text=text, markup=home_keyboard())
 
 
 @router.message(ReviewFlow.comment, ~F.text)

@@ -108,7 +108,7 @@ class FlowScreen:
 
     async def cancel(self, *, demo: bool) -> None:
         """Back to the main menu (`demo`: the menu has the demo button)."""
-        await self.finish(menu_text(), main_menu_keyboard(demo=demo))
+        await self.finish(menu_text(demo=demo), main_menu_keyboard(demo=demo))
 
     # --- rendering ---
 

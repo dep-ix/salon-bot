@@ -148,14 +148,17 @@ async def test_start_sends_the_banner_then_the_menu(env: Env) -> None:
     assert photo.caption is not None and len(photo.caption) < CAPTION_LIMIT
     assert "«Лаванда»" in photo.caption and photo.reply_markup is None
     menu = env.sent_to(3)[-1]
-    assert menu.text == info.menu_text()
+    assert menu.text == info.menu_text(demo=True)
+    assert texts.MAIN_MENU_DEMO_HINT in menu.text
     buttons = [b.text for row in menu.reply_markup.inline_keyboard for b in row]
     assert texts.BTN_DEMO_ADMIN in buttons
 
 
 def test_start_text_without_a_banner(config: AppConfig) -> None:
-    text = info.start_text_without_banner(config, "Мария")
+    text = info.start_text_without_banner(config, "Мария", demo=False)
     assert info.greeting_text(config, "Мария") in text and texts.MAIN_MENU_PROMPT in text
+    assert texts.MAIN_MENU_DEMO_HINT not in text
+    assert texts.MAIN_MENU_DEMO_HINT in info.start_text_without_banner(config, None, demo=True)
 
 
 
@@ -280,6 +283,7 @@ async def test_demo_reset_asks_first(env: Env) -> None:
 
     await env.tg.press(ADMIN, SCREEN, DemoResetCallback(confirm=True).pack())
     assert "Демо-данные готовы" in env.screen() and texts.DEMO_RESET_SHEET_OFF in env.screen()
+    assert env.buttons() == [texts.BTN_TO_MENU]  # no dead end
     async with env.sessions() as session:
         bookings = await repo.all_bookings(session)
     assert bookings and all(b.generated for b in bookings)

@@ -166,7 +166,7 @@ async def test_move_flow(env: Env) -> None:
     assert moved.starts_at == env.at("16:00") and moved.status is BookingStatus.NEW
 
     old_card = env.edits_of(OLD_CARD)[-1]
-    assert texts.ADMIN_MOVED_LINE in old_card.text and "Время: с 12:00 до 13:30" in old_card.text
+    assert texts.ADMIN_MOVED_LINE in old_card.text and "Вторник, 8 декабря, с 12:00 до 13:30" in old_card.text
     assert old_card.reply_markup is None
     new_card = env.sent_to(ADMIN_CHAT)[-1]
     assert f"Перенос записи №{booking.id}" in new_card.text
@@ -275,7 +275,7 @@ async def test_close_time_with_bookings(env: Env) -> None:
     await env.tg.press(ADMIN, SCREEN, ap(PanelAction.BLOCK))
     menu = env.screen()
     assert "Дина: вт 08.12, весь день" in menu
-    await env.tg.press(ADMIN, SCREEN, env.button("Открыть: Дина"))
+    await env.tg.press(ADMIN, SCREEN, env.button("🔓 Дина"))
     assert env.session.last_answer().text == texts.BLOCK_REOPENED
 
 
